@@ -104,8 +104,8 @@ flutter test --platform chrome test/web_storage_test.dart
 - Android 已关闭 Kotlin 增量编译，以规避 Windows 上项目与依赖缓存位于不同磁盘时的缓存错误。
 - 默认使用官方 Google/Maven 仓库；网络需要时，可自行设置 `GOOGLE_MAVEN_MIRROR` 环境变量。
 
-贡献方式与提交格式见 [贡献指南](CONTRIBUTING.md)，功能变化见 [变更记录](CHANGELOG.md)。
+贡献方式与提交格式见 [贡献指南](CONTRIBUTING.md)，自动化协作与 Git 规则见 [AGENTS.md](AGENTS.md)，功能变化见 [变更记录](CHANGELOG.md)。
 
 ## 许可证
 
-开源许可证尚未确定，发布前将由维护者明确。当前仓库未附带开源授权声明。
+本项目采用 [MIT License](LICENSE)。第三方依赖及资源保留各自的许可证和版权声明。

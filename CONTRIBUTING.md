@@ -50,4 +50,10 @@ test(compose): cover failed-send recovery
 
 报告问题时请提供 Flutter 版本、目标平台、复现步骤、预期行为和实际行为。日志与截图应去除个人信息。
 
-Pull Request 请说明解决的问题、主要改动和测试结果；尚未完成的验证应明确列出。提交贡献前请确认维护者已确定项目许可证及贡献条款。
+Pull Request 请说明解决的问题、主要改动和测试结果；尚未完成的验证应明确列出。
+
+## 许可证与自动化协作
+
+本项目采用 [MIT License](LICENSE)。贡献时请保留项目版权声明及第三方资源原有的许可和署名。
+
+自动化协作及 Git 操作规则见根目录 [AGENTS.md](AGENTS.md)。
