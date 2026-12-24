@@ -1,0 +1,11 @@
+const fs = require('fs');
+const vm = require('vm');
+const html = fs.readFileSync('assets/reference.html', 'utf8');
+const start = html.indexOf('    function seed() {');
+const end = html.indexOf('    let state = loadState();', start);
+const data = vm.runInNewContext(`${html.slice(start, end)}; seed()`, {}, {timeout: 1000});
+fs.writeFileSync('assets/seed.json', JSON.stringify(data, null, 2));
+const icons = html.slice(html.indexOf('    const I = {'), html.indexOf('    const THEMES ='));
+const paths = vm.runInNewContext(`${icons}; I`, {}, {timeout: 1000});
+fs.mkdirSync('assets/icons', {recursive: true});
+for (const [name, svg] of Object.entries(paths)) fs.writeFileSync(`assets/icons/${name}.svg`, svg);

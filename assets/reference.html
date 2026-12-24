@@ -1,0 +1,2006 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>来信 — 清透轻盈私人书信应用原型</title>
+  <style>
+    /* ============================================================
+       三套清透、不发灰的高明度低饱和全屏渐变主题
+       sky · 晴光蓝青 / apricot · 晨露杏桃 / mint · 青提薄雾
+    ============================================================ */
+    :root, [data-theme="sky"] {
+      --bg-grad:
+        radial-gradient(circle at 12% 10%, #DCEEFF 0%, transparent 52%),
+        radial-gradient(circle at 88% 20%, #D9F5EC 0%, transparent 48%),
+        radial-gradient(circle at 75% 88%, #E6ECFF 0%, transparent 52%),
+        linear-gradient(165deg, #F5FAFF 0%, #EDF6FF 46%, #F3FBF8 100%);
+      --ink: #1E2B38;
+      --ink-2: #5E7082;
+      --ink-3: #8B9AAA;
+      --accent: #3E78A8;
+      --accent-soft: rgba(62, 120, 168, 0.11);
+      --switch-on: #4F8AB8;
+      --swatch: linear-gradient(135deg, #DCEEFF 0%, #D9F5EC 100%);
+    }
+
+    [data-theme="apricot"] {
+      --bg-grad:
+        radial-gradient(circle at 14% 12%, #FFE5D4 0%, transparent 50%),
+        radial-gradient(circle at 88% 18%, #FDE1EA 0%, transparent 48%),
+        radial-gradient(circle at 60% 88%, #FFF0DF 0%, transparent 54%),
+        linear-gradient(165deg, #FFFAF6 0%, #FFF3EC 48%, #FDF4F6 100%);
+      --ink: #332522;
+      --ink-2: #7A635D;
+      --ink-3: #A58F89;
+      --accent: #C46E5A;
+      --accent-soft: rgba(196, 110, 90, 0.12);
+      --switch-on: #CC7A67;
+      --swatch: linear-gradient(135deg, #FFE5D4 0%, #FDE1EA 100%);
+    }
+
+    [data-theme="mint"] {
+      --bg-grad:
+        radial-gradient(circle at 10% 14%, #D7F3E5 0%, transparent 50%),
+        radial-gradient(circle at 86% 24%, #E8E4FC 0%, transparent 48%),
+        radial-gradient(circle at 70% 90%, #E5F6F1 0%, transparent 54%),
+        linear-gradient(165deg, #F5FCF8 0%, #EDF8F3 48%, #F4F2FC 100%);
+      --ink: #1F3029;
+      --ink-2: #5A7067;
+      --ink-3: #889B93;
+      --accent: #43856F;
+      --accent-soft: rgba(67, 133, 111, 0.11);
+      --switch-on: #4F917B;
+      --swatch: linear-gradient(135deg, #D7F3E5 0%, #E8E4FC 100%);
+    }
+
+    /* 通用语义色与字体 */
+    :root {
+      --canvas-bg: #F6F7F9;
+      --surface: rgba(255, 255, 255, 0.78);
+      --surface-strong: rgba(255, 255, 255, 0.86);
+      --surface-nav: rgba(255, 255, 255, 0.82);
+      --surface-hover: rgba(255, 255, 255, 0.92);
+      --danger: #C25353;
+      --danger-soft: rgba(194, 83, 83, 0.10);
+      --warn: #B27B2F;
+      --warn-soft: rgba(178, 123, 47, 0.11);
+      --ok: #3B8269;
+      --ok-soft: rgba(59, 130, 105, 0.11);
+      --font: -apple-system, "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      font-family: var(--font);
+      background: var(--canvas-bg);
+      color: #1E2B38;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    button, input, textarea, select {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    /* ============================================================
+       外层极简画布 + 顶部 2 段切换胶囊（三色对比 | 完整体验）
+    ============================================================ */
+    .stage {
+      min-height: 100vh;
+      padding: 20px 16px 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      padding: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.9);
+      box-shadow: 0 2px 12px rgba(20, 30, 45, 0.05);
+      gap: 4px;
+    }
+
+    .mode-pill {
+      border: none;
+      background: transparent;
+      padding: 7px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #6B7885;
+      cursor: pointer;
+      transition: all 0.25s var(--ease);
+    }
+    .mode-pill.active {
+      background: #1E2B38;
+      color: #FFFFFF;
+    }
+
+    /* ============================================================
+       默认首屏：三色对比（3 部干净无硬件边框手机并排）
+    ============================================================ */
+    .compare-grid {
+      width: 100%;
+      max-width: 1080px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 26px;
+      flex-wrap: wrap;
+    }
+
+    .compare-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .compare-caption {
+      text-align: center;
+      cursor: pointer;
+    }
+    .compare-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #26323F;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .compare-sub {
+      font-size: 11.5px;
+      color: #8A95A1;
+      margin-top: 2px;
+    }
+
+    .mini-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+
+    /* 手机视图容器（无硬件边框，28px 圆角，极淡柔影托底） */
+    .phone-frame {
+      position: relative;
+      width: 390px;
+      height: 780px;
+      border-radius: 28px;
+      background: var(--bg-grad);
+      color: var(--ink);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 18px 46px -18px rgba(28, 42, 60, 0.14), 0 4px 14px -4px rgba(28, 42, 60, 0.05);
+      transition: background 0.35s ease, color 0.35s ease;
+    }
+
+    .phone-frame.preview-card {
+      width: 326px;
+      height: 672px;
+      cursor: pointer;
+      transition: transform 0.28s var(--ease), box-shadow 0.28s var(--ease);
+    }
+    .phone-frame.preview-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 24px 52px -18px rgba(28, 42, 60, 0.18), 0 6px 18px -4px rgba(28, 42, 60, 0.06);
+    }
+
+    /* ============================================================
+       应用内部通用组件（Bear / Craft / flomo 呼吸感）
+    ============================================================ */
+    .app-inner {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .scroll-area {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding: 4px 16px 96px;
+    }
+    .scroll-area.no-tab { padding-bottom: 84px; }
+    .scroll-area::-webkit-scrollbar { display: none; }
+
+    .fade-in {
+      animation: softIn 0.22s var(--ease);
+    }
+    @keyframes softIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 顶栏（无边框、舒展留白） */
+    .inbox-head {
+      padding: 20px 18px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .inbox-title {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      line-height: 1.25;
+    }
+    .inbox-status {
+      font-size: 11.5px;
+      color: var(--ink-3);
+      margin-top: 3px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .head-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sub-head {
+      padding: 16px 16px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .sub-head-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .sub-title {
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    /* 按钮体系（中等圆角 10px-12px，无描边无阴影） */
+    .icon-sq {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      border: none;
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: var(--ink-2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.18s, transform 0.15s, color 0.18s;
+    }
+    .icon-sq:hover { background: var(--surface-hover); color: var(--ink); }
+    .icon-sq:active { transform: scale(0.95); }
+
+    .write-pill {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: none;
+      background: var(--accent);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: opacity 0.18s, transform 0.15s;
+    }
+    .write-pill:hover { opacity: 0.92; }
+    .write-pill:active { transform: scale(0.96); }
+
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-size: 13.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: opacity 0.18s, background 0.18s, transform 0.15s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn.primary { background: var(--accent); color: #FFFFFF; }
+    .btn.soft { background: var(--surface-strong); color: var(--ink); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+    .btn.soft:hover { background: #FFFFFF; }
+    .btn.tint { background: var(--accent-soft); color: var(--accent); }
+    .btn.danger { background: var(--danger-soft); color: var(--danger); }
+    .btn.sm { padding: 7px 12px; font-size: 12.5px; border-radius: 10px; }
+    .btn.full { width: 100%; padding: 12px 16px; }
+
+    .text-btn {
+      border: none;
+      background: transparent;
+      padding: 6px 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-2);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .text-btn:hover { background: rgba(255, 255, 255, 0.55); color: var(--ink); }
+    .text-btn.accent { color: var(--accent); }
+    .text-btn.danger { color: var(--danger); }
+
+    /* 柔和半透明白块（无描边无阴影） */
+    .stack { display: flex; flex-direction: column; gap: 10px; }
+    .stack-sm { display: flex; flex-direction: column; gap: 8px; }
+
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: 14px;
+      padding: 15px 17px;
+      border: none;
+      box-shadow: none;
+      transition: background 0.18s ease, transform 0.16s var(--ease);
+    }
+    .card.tap { cursor: pointer; }
+    .card.tap:hover { background: var(--surface-hover); }
+    .card.tap:active { transform: scale(0.985); }
+
+    .letter-paper {
+      background: var(--surface-strong);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 16px;
+      padding: 20px 18px 22px;
+      border: none;
+    }
+
+    .row-between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* 精简信件行（严格只看 3 项：昵称 + 时间 + 单行预览） */
+    .mail-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .mail-sender {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 14.5px;
+      color: var(--ink);
+    }
+    .unread-dot {
+      width: 5.5px;
+      height: 5.5px;
+      border-radius: 999px;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+    .mail-time {
+      font-size: 12px;
+      color: var(--ink-3);
+      flex-shrink: 0;
+    }
+    .mail-preview {
+      font-size: 13px;
+      color: var(--ink-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.45;
+    }
+
+    /* 胶囊开关（温和低饱和） */
+    .pill-switch {
+      position: relative;
+      width: 40px;
+      height: 22px;
+      border-radius: 999px;
+      border: none;
+      background: rgba(30, 43, 56, 0.14);
+      padding: 0;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.22s var(--ease);
+    }
+    .pill-switch.on { background: var(--switch-on); }
+    .pill-switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      background: #FFFFFF;
+      transition: transform 0.22s var(--ease);
+    }
+    .pill-switch.on::after { transform: translateX(18px); }
+
+    /* 输入框 */
+    .input {
+      width: 100%;
+      border: none;
+      outline: none;
+      background: var(--surface-strong);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 14px;
+      color: var(--ink);
+    }
+    .input::placeholder { color: var(--ink-3); }
+    .input-bare {
+      width: 100%;
+      border: none;
+      outline: none;
+      background: transparent;
+      font-size: 14.5px;
+      color: var(--ink);
+      padding: 2px 0;
+    }
+    .input-bare::placeholder { color: var(--ink-3); }
+
+    .section-label {
+      font-size: 12px;
+      color: var(--ink-3);
+      padding: 14px 4px 7px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 500;
+      background: var(--accent-soft);
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    .badge.muted { background: rgba(30, 43, 56, 0.06); color: var(--ink-2); }
+    .badge.danger { background: var(--danger-soft); color: var(--danger); }
+    .badge.warn { background: var(--warn-soft); color: var(--warn); }
+    .badge.ok { background: var(--ok-soft); color: var(--ok); }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .status-dot.ok { background: var(--ok); }
+    .status-dot.warn { background: var(--warn); }
+    .status-dot.danger { background: var(--danger); }
+    .status-dot.accent { background: var(--accent); animation: breathe 1.2s ease-in-out infinite; }
+    @keyframes breathe { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+
+    /* 顶部授权失效横幅 */
+    .auth-banner {
+      margin: 0 16px 10px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: var(--warn-soft);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--warn);
+      font-size: 12.5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* 骨架屏 */
+    .skel {
+      height: 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.65);
+      animation: pulse 1.25s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100% { opacity: 0.45; } 50% { opacity: 1; } }
+
+    /* 空态 */
+    .empty {
+      padding: 76px 26px 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    .empty-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+      margin-bottom: 16px;
+    }
+    .empty-title { font-size: 16px; font-weight: 600; margin-bottom: 8px; }
+    .empty-desc { font-size: 13px; color: var(--ink-2); line-height: 1.7; max-width: 240px; margin-bottom: 22px; }
+
+    /* 底部 3-Tab 柔和悬浮导航 */
+    .tabbar-wrap {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 0 16px 14px;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .tabbar {
+      pointer-events: auto;
+      height: 54px;
+      border-radius: 18px;
+      background: var(--surface-nav);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 8px 24px -10px rgba(24, 38, 56, 0.10);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      padding: 5px;
+      gap: 4px;
+    }
+    .tab-item {
+      position: relative;
+      border: none;
+      background: transparent;
+      border-radius: 13px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-3);
+      cursor: pointer;
+      transition: background 0.2s var(--ease), color 0.2s var(--ease);
+    }
+    .tab-item.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .tab-badge {
+      position: absolute;
+      top: 6px;
+      right: calc(50% - 16px);
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--danger);
+    }
+
+    /* 原始 HTML 视图对比块 */
+    .raw-html-box {
+      background: rgba(255, 255, 255, 0.92);
+      border-radius: 14px;
+      padding: 16px;
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.65;
+      color: #3D464F;
+      overflow-x: auto;
+    }
+
+    /* 阅读页/编辑页底部悬浮操作条 */
+    .bottom-action {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 12px 16px 16px;
+      display: flex;
+      gap: 8px;
+      z-index: 18;
+    }
+
+    /* 底部柔和圆角抽屉 */
+    .drawer-mask {
+      position: absolute;
+      inset: 0;
+      background: rgba(24, 34, 46, 0.20);
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+      z-index: 60;
+      display: flex;
+      align-items: flex-end;
+      animation: fadeMask 0.18s ease;
+    }
+    @keyframes fadeMask { from { opacity: 0; } to { opacity: 1; } }
+    .drawer {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-radius: 22px 22px 0 0;
+      padding: 22px 20px 24px;
+      max-height: 80%;
+      overflow-y: auto;
+      animation: slideDrawer 0.22s var(--ease);
+    }
+    @keyframes slideDrawer { from { transform: translateY(24px); opacity: 0.7; } to { transform: translateY(0); opacity: 1; } }
+    .drawer-title { font-size: 16px; font-weight: 600; margin-bottom: 8px; }
+    .drawer-desc { font-size: 13.5px; color: var(--ink-2); line-height: 1.7; margin-bottom: 18px; }
+    .drawer-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    /* Toast */
+    .toast {
+      position: absolute;
+      left: 50%;
+      top: 18px;
+      transform: translateX(-50%);
+      background: rgba(30, 43, 56, 0.90);
+      color: #FFFFFF;
+      padding: 8px 15px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      white-space: nowrap;
+      z-index: 95;
+      animation: softIn 0.18s var(--ease);
+    }
+
+    /* ============================================================
+       完整体验模式底部轻巧胶囊「演示状态 ▾」+ 3 配色圆点
+    ============================================================ */
+    .full-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .full-controls {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .demo-btn {
+      border: none;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 2px 10px rgba(20, 30, 45, 0.06);
+      color: #4D5B69;
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .demo-btn:hover { background: #FFFFFF; color: #1E2B38; }
+
+    .theme-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 2px 10px rgba(20, 30, 45, 0.06);
+    }
+    .t-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.18s;
+      padding: 0;
+    }
+    .t-dot.active { transform: scale(1.22); box-shadow: 0 0 0 2px rgba(30, 43, 56, 0.25); }
+
+    .demo-pop {
+      display: none;
+      position: absolute;
+      bottom: 42px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 318px;
+      max-width: calc(100vw - 24px);
+      background: rgba(255, 255, 255, 0.97);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 14px 36px rgba(20, 30, 45, 0.12);
+      z-index: 120;
+    }
+    .demo-pop.open { display: block; animation: softIn 0.18s var(--ease); }
+    .pop-cap { font-size: 11px; color: #8A95A1; margin: 10px 2px 6px; }
+    .pop-cap:first-child { margin-top: 0; }
+    .pop-g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .pop-g2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .pop-item {
+      border: none;
+      background: #F2F4F7;
+      color: #4D5B69;
+      border-radius: 9px;
+      padding: 7px 6px;
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .pop-item:hover { background: #E6EBF0; color: #1E2B38; }
+    .pop-item.active { background: #1E2B38; color: #FFFFFF; }
+
+    /* 响应式适配 */
+    @media (max-width: 520px) {
+      .stage { padding: 14px 12px 24px; gap: 14px; }
+      .phone-frame { width: 100%; max-width: 390px; height: calc(100vh - 120px); min-height: 620px; }
+      .phone-frame.preview-card { width: 100%; max-width: 336px; height: 620px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <!-- 顶部超轻巧 2 段切换胶囊 -->
+    <div class="mode-switch">
+      <button class="mode-pill active" id="pillCompare" onclick="setViewMode('compare')">三色对比</button>
+      <button class="mode-pill" id="pillFull" onclick="setViewMode('full')">完整体验</button>
+    </div>
+
+    <!-- 主内容区 -->
+    <div id="stageBody" style="width:100%;display:flex;flex-direction:column;align-items:center;"></div>
+  </div>
+
+  <script>
+    /* ============================================================
+       统一纤细 1.6px 线性内联 SVG 图标
+    ============================================================ */
+    const I = {
+      mail: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="M3.5 7.5l8.5 5.6 8.5-5.6"/></svg>`,
+      penpals: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="8.5" r="3"/><path d="M4 19c0-2.8 2.4-4.8 5.5-4.8s5.5 2 5.5 4.8"/><path d="M16.2 7.5a2.6 2.6 0 010 5M18 19c0-1.9-.7-3.3-2-4.2"/></svg>`,
+      me: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.2"/><path d="M5.2 19c0-3 3-5.2 6.8-5.2s6.8 2.2 6.8 5.2"/></svg>`,
+      refresh: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19.2 12a7.2 7.2 0 11-1.9-4.9"/><path d="M19.2 4.8v3.8h-3.8"/></svg>`,
+      pen: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 19.5h7"/><path d="M16.2 4.2a2 2 0 012.8 2.8L7.5 18.5 4 19.2l.7-3.5L16.2 4.2z"/></svg>`,
+      back: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6L8.5 12l6 6"/></svg>`,
+      plus: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5.5v13M5.5 12h13"/></svg>`,
+      star: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.8l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.6-4.8 2.6.9-5.4-3.9-3.8 5.4-.8L12 3.8z"/></svg>`,
+      starFill: `<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1"><path d="M12 3.8l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.6-4.8 2.6.9-5.4-3.9-3.8 5.4-.8L12 3.8z"/></svg>`,
+      close: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>`,
+      chev: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5l5.5 5.5-5.5 5.5"/></svg>`,
+      file: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3.5H6.8A1.3 1.3 0 005.5 4.8v14.4a1.3 1.3 0 001.3 1.3h10.4a1.3 1.3 0 001.3-1.3V8L14 3.5z"/><path d="M14 3.5V8h4.5"/></svg>`,
+      reply: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a5 5 0 010 10h-2.5"/></svg>`,
+      search: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="6.2"/><path d="M19.5 19.5l-3.6-3.6"/></svg>`,
+      inboxEmpty: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 13.5h5l1.5 2h5l1.5-2h5"/></svg>`
+    };
+
+    const THEMES = [
+      { id: 'sky', label: 'A · 晴光蓝青', name: '晴光蓝青', dot: '#6AA6D4' },
+      { id: 'apricot', label: 'B · 晨露杏桃', name: '晨露杏桃', dot: '#E29785' },
+      { id: 'mint', label: 'C · 青提薄雾', name: '青提薄雾', dot: '#6FB09A' }
+    ];
+
+    const PROVIDERS = [
+      { id: 'qq', name: 'QQ 邮箱', sub: '16位授权码', imapHost: 'imap.qq.com', imapPort: '993', smtpHost: 'smtp.qq.com', smtpPort: '465',
+        guide: ['登录网页版 QQ 邮箱，进入「设置」→「账户」。', '下滑找到「POP3/IMAP/SMTP 服务」。', '开启 IMAP/SMTP 服务并完成短信验证。', '复制生成的 16 位授权码填入本页。'] },
+      { id: '163', name: '163 邮箱', sub: '授权密码', imapHost: 'imap.163.com', imapPort: '993', smtpHost: 'smtp.163.com', smtpPort: '465',
+        guide: ['登录网页版 163 邮箱，打开「设置」。', '选择「POP3/SMTP/IMAP」开启服务。', '新增授权密码并复制，回到本页粘贴。'] },
+      { id: 'gmail', name: 'Gmail', sub: 'OAuth / 应用密码', imapHost: 'imap.gmail.com', imapPort: '993', smtpHost: 'smtp.gmail.com', smtpPort: '465',
+        guide: ['推荐直接使用 OAuth 一键授权。', '手动配置请先开启 Google 两步验证并生成 16 位应用专用密码。'] },
+      { id: 'outlook', name: 'Outlook', sub: 'OAuth / IMAP', imapHost: 'outlook.office365.com', imapPort: '993', smtpHost: 'smtp-mail.outlook.com', smtpPort: '587',
+        guide: ['推荐使用 Outlook OAuth 授权登录。', '授权后应用仅拉取白名单笔友来信。'] },
+      { id: 'icloud', name: 'iCloud', sub: '专用密码', imapHost: 'imap.mail.me.com', imapPort: '993', smtpHost: 'smtp.mail.me.com', smtpPort: '587',
+        guide: ['登录 Apple ID 账号页，在「登录和安全」中生成「App 专用密码」。'] }
+    ];
+
+    /* ============================================================
+       本地持久化状态（键名 laixin_airy_v5）
+    ============================================================ */
+    const STORE_KEY = 'laixin_airy_v5';
+
+    function seed() {
+      return {
+        viewMode: 'compare', // compare | full
+        page: 'inbox', // bind | inbox | read | compose | drafts | penpals | penpal-edit | profile | settings
+        prevPage: 'inbox',
+        theme: 'sky', // sky | apricot | mint
+        account: {
+          email: 'linyuan@qq.com',
+          provider: 'QQ 邮箱',
+          imapHost: 'imap.qq.com',
+          imapPort: '993',
+          smtpHost: 'smtp.qq.com',
+          smtpPort: '465',
+          ssl: true,
+          bound: true,
+          authExpired: false
+        },
+        sync: {
+          freq: '每小时',
+          wifiOnly: true,
+          lastText: '刚刚同步',
+          syncing: false,
+          cacheMB: 16.8,
+          diag: null
+        },
+        sim: {
+          emptyMode: 'normal', // normal | emptyNoPenpal | emptyNoLetters
+          sendSim: 'ok' // ok | network | size | bounce
+        },
+        ui: {
+          readMode: 'clean', // clean | raw
+          headerOpen: false,
+          currentLetterId: 'l1',
+          editingPenpalId: null,
+          penpalSearch: '',
+          bindProvider: 'qq',
+          bindManual: false,
+          guideTab: 'qq',
+          demoOpen: false
+        },
+        penpals: [
+          { id: 'p1', name: '陈默', emails: ['chenmo@gmail.com', 'cm_notes@qq.com'], keyword: '', paused: false },
+          { id: 'p2', name: '林栀', emails: ['linzhi@outlook.com'], keyword: '长信', paused: false },
+          { id: 'p3', name: '周屿', emails: ['zhouyu@163.com'], keyword: '', paused: false },
+          { id: 'p4', name: '许清', emails: ['xuqing@icloud.com'], keyword: '', paused: true },
+          { id: 'p5', name: '沈安', emails: ['shenan@qq.com'], keyword: '', paused: false }
+        ],
+        letters: [
+          {
+            id: 'l1', fromName: '陈默', fromEmail: 'chenmo@gmail.com', toEmail: 'linyuan@qq.com',
+            time: '21:14', fullTime: '2026-12-24 21:14', subject: '今晚沿着河边多走了两站',
+            unread: true, starred: false,
+            preview: '晚饭后没直接坐地铁，沿着河边慢慢走了二十分钟，风吹过来挺舒服的。',
+            body: `林远：\n\n晚饭后没直接坐地铁，沿着河边慢慢走了二十分钟，风吹过来挺舒服的。\n\n前几天你说最近总觉得事情一件接一件，其实我也差不多，直到今天关了手机消息走那一段，才感觉脑子慢慢空下来一点。下周要是不忙，找个下午一起喝杯热的吧。\n\n陈默`,
+            rawHtml: `<div style="border-bottom:1px solid #d0d5dd;padding-bottom:8px;margin-bottom:10px;color:#555;">
+From: "Chen Mo" &lt;chenmo@gmail.com&gt;<br>
+To: linyuan@qq.com<br>
+Date: Thu, 24 Dec 2026 21:14:02 +0800<br>
+Subject: 今晚沿着河边多走了两站<br>
+Message-ID: &lt;CAD79a@mail.gmail.com&gt;
+</div>
+<p>林远：晚饭后没直接坐地铁，沿着河边慢慢走了二十分钟，风吹过来挺舒服的。</p>
+<hr style="border:none;border-top:1px solid #e0e0e0;margin:12px 0;">
+<div style="color:#777;font-size:10.5px;">--<br>Chen Mo | Product Designer<br>本邮件包含保密信息，仅供指定收件人阅读。</div>
+<blockquote style="margin:8px 0 0;padding-left:8px;border-left:2px solid #bbb;color:#888;">On 2026-12-20, linyuan@qq.com wrote:<br>&gt; 最近忙得有点转不过来，等下周空一点再碰面。</blockquote>`,
+            attachments: [{ name: '河边路灯.jpg', size: '1.4 MB', kind: 'image' }]
+          },
+          {
+            id: 'l2', fromName: '林栀', fromEmail: 'linzhi@outlook.com', toEmail: 'linyuan@qq.com',
+            time: '昨天', fullTime: '2026-12-23 19:40', subject: '这两天突然降温了',
+            unread: true, starred: true,
+            preview: '今天出门差点没反应过来，风比昨天凉了不少，记得把厚外套翻出来。',
+            body: `林远：\n\n今天出门差点没反应过来，风比昨天凉了不少，记得把厚外套翻出来。\n\n晚上顺路买了点橘子，比上周那批甜。上周你借给我的那本书快看完了，看完找时间还你，顺便聊聊里面那几段笔记。\n\n林栀`,
+            rawHtml: `<div style="color:#555;border-bottom:1px solid #d0d5dd;padding-bottom:6px;margin-bottom:8px;">From: linzhi@outlook.com<br>Subject: [长信] 这两天突然降温了</div><p>今天出门差点没反应过来，风比昨天凉了不少。</p>`,
+            attachments: []
+          },
+          {
+            id: 'l3', fromName: '周屿', fromEmail: 'zhouyu@163.com', toEmail: 'linyuan@qq.com',
+            time: '12月21日', fullTime: '2026-12-21 16:05', subject: '新买的那包咖啡豆还不错',
+            unread: false, starred: false,
+            preview: '试了你上次推荐的那家烘豆店，中焙确实不酸，早上做美式挺合适。',
+            body: `林远：\n\n试了你上次推荐的那家烘豆店，中焙确实不酸，早上做美式挺合适。\n\n包装袋上写着适合手冲，但我早上赶时间还是用摩卡壶煮的，味道也挺稳。下次买豆子的时候我顺便多带一包给你。\n\n周屿`,
+            rawHtml: `<div style="color:#555;">From: zhouyu@163.com</div><p>试了你上次推荐的那家烘豆店，中焙确实不酸。</p>`,
+            attachments: []
+          },
+          {
+            id: 'l4', fromName: '许清', fromEmail: 'xuqing@icloud.com', toEmail: 'linyuan@qq.com',
+            time: '12月18日', fullTime: '2026-12-18 22:10', subject: '那本书还剩最后两章',
+            unread: false, starred: false,
+            preview: '比想象中好读很多，周末找个安静的下午就能收尾，看完寄给你。',
+            body: `林远：\n\n比想象中好读很多，周末找个安静的下午就能收尾，看完寄给你。\n\n里面有几页我夹了便利贴，都是觉得写得很实在的地方，你要是介意我寄之前抽掉。\n\n许清`,
+            rawHtml: `<div style="color:#555;">From: xuqing@icloud.com</div><p>比想象中好读很多，周末就能收尾。</p>`,
+            attachments: [{ name: '读书摘录.pdf', size: '420 KB', kind: 'doc' }]
+          },
+          {
+            id: 'l5', fromName: '沈安', fromEmail: 'shenan@qq.com', toEmail: 'linyuan@qq.com',
+            time: '12月12日', fullTime: '2026-12-12 14:28', subject: '周末看了那部老纪录片',
+            unread: false, starred: false,
+            preview: '画面挺平静的，没有刻意煽情，配乐也很克制，挺适合冬天晚上看。',
+            body: `林远：\n\n画面挺平静的，没有刻意煽情，配乐也很克制，挺适合冬天晚上看。\n\n本来以为会犯困，结果一口气看到结尾。你最近要是也有类似片子，记得发个片名给我。\n\n沈安`,
+            rawHtml: `<div style="color:#555;">From: shenan@qq.com</div><p>画面挺平静的，没有刻意煽情。</p>`,
+            attachments: []
+          }
+        ],
+        drafts: [
+          {
+            id: 'd1', toEmail: 'linzhi@outlook.com', toName: '林栀', subject: '',
+            body: `我这周也刚翻出羽绒服，那本书不急，等你看完慢慢还就行。`,
+            savedAt: '12月23日 22:05', status: 'draft', reason: '', attachments: []
+          },
+          {
+            id: 'd2', toEmail: 'chenmo@gmail.com', toName: '陈默', subject: '下周见面时间',
+            body: `周三或者周四晚上我都可以，看你那边方便。`,
+            savedAt: '12月24日 13:20', status: 'network', reason: '网络断开未发出，恢复连接后可重试发送', attachments: []
+          }
+        ]
+      };
+    }
+
+    let state = loadState();
+    let drawer = null;
+    let draftBuf = null;
+    let saveTimer = null;
+    let toastTimer = null;
+
+    function loadState() {
+      try {
+        const s = localStorage.getItem(STORE_KEY);
+        if (s) return JSON.parse(s);
+      } catch (e) {}
+      return seed();
+    }
+    function save() {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+    function resetDemo() {
+      state = seed();
+      state.viewMode = 'full';
+      draftBuf = null;
+      drawer = null;
+      save();
+      render();
+      toast('已重置演示数据');
+    }
+
+    function esc(s = '') {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function hhmm() {
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+    }
+    function failLabel(st) {
+      if (st === 'network') return '网络断开未发出';
+      if (st === 'size') return '附件超限被拒（>20MB）';
+      if (st === 'bounce') return '收件地址不存在退信（550）';
+      return '草稿';
+    }
+    function inWhitelist(email) {
+      const e = (email || '').trim().toLowerCase();
+      return e && state.penpals.some(p => p.emails.some(x => x.toLowerCase() === e));
+    }
+
+    function toast(msg) {
+      const phone = document.getElementById('fullPhone');
+      if (!phone) return;
+      const old = phone.querySelector('.toast');
+      if (old) old.remove();
+      if (toastTimer) clearTimeout(toastTimer);
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = msg;
+      phone.appendChild(el);
+      toastTimer = setTimeout(() => el.remove(), 2200);
+    }
+
+    function setViewMode(mode) {
+      state.viewMode = mode;
+      state.ui.demoOpen = false;
+      drawer = null;
+      save();
+      render();
+    }
+
+    function enterFullFromPreview(themeId, letterId = null) {
+      state.theme = themeId;
+      state.viewMode = 'full';
+      if (letterId) {
+        state.page = 'read';
+        state.ui.currentLetterId = letterId;
+        state.ui.readMode = 'clean';
+        state.ui.headerOpen = false;
+        const l = state.letters.find(x => x.id === letterId);
+        if (l) l.unread = false;
+      } else {
+        state.page = 'inbox';
+      }
+      save();
+      render();
+    }
+
+    function go(page, opts = {}) {
+      if (page === 'compose') initCompose(opts);
+      if (page === 'read' && opts.id) {
+        state.ui.currentLetterId = opts.id;
+        state.ui.readMode = 'clean';
+        state.ui.headerOpen = false;
+        const l = state.letters.find(x => x.id === opts.id);
+        if (l) l.unread = false;
+      }
+      if (page === 'penpal-edit') state.ui.editingPenpalId = opts.id || null;
+      if (['inbox', 'penpals', 'profile', 'drafts'].includes(state.page) && state.page !== page) state.prevPage = state.page;
+      state.page = page;
+      state.ui.demoOpen = false;
+      drawer = null;
+      save();
+      render();
+    }
+
+    function initCompose(opts = {}) {
+      if (opts.draftId) {
+        const d = state.drafts.find(x => x.id === opts.draftId);
+        if (d) {
+          draftBuf = { draftId: d.id, toEmail: d.toEmail, toName: d.toName || '', subject: d.subject || '', body: d.body || '', addWl: false, newNick: '', attachments: [...(d.attachments || [])], tip: `已存草稿 ${hhmm()}`, errBanner: null };
+          return;
+        }
+      }
+      draftBuf = {
+        draftId: null,
+        toEmail: opts.toEmail || '',
+        toName: opts.toName || '',
+        subject: opts.subject || '',
+        body: opts.body || '',
+        addWl: true,
+        newNick: '',
+        attachments: [],
+        tip: '输入后自动存草稿',
+        errBanner: null
+      };
+    }
+
+    /* ============================================================
+       主渲染调度
+    ============================================================ */
+    function render() {
+      document.getElementById('pillCompare').classList.toggle('active', state.viewMode === 'compare');
+      document.getElementById('pillFull').classList.toggle('active', state.viewMode === 'full');
+
+      const body = document.getElementById('stageBody');
+      if (state.viewMode === 'compare') {
+        body.innerHTML = renderCompareView();
+      } else {
+        body.innerHTML = renderFullView();
+        renderDemoPop();
+      }
+    }
+
+    /* ============================================================
+       默认首屏：三色对比（并排 3 部干净无硬件边框手机）
+    ============================================================ */
+    function renderCompareView() {
+      return `
+        <div class="compare-grid fade-in">
+          ${THEMES.map(t => `
+            <div class="compare-col">
+              <div class="phone-frame preview-card" data-theme="${t.id}" onclick="enterFullFromPreview('${t.id}')">
+                <div class="app-inner">
+                  <div class="inbox-head">
+                    <div>
+                      <div class="inbox-title">信箱</div>
+                      <div class="inbox-status">${esc(state.sync.lastText)}</div>
+                    </div>
+                    <div class="head-actions">
+                      <button class="icon-sq" onclick="event.stopPropagation();enterFullFromPreview('${t.id}')">${I.refresh}</button>
+                      <button class="write-pill" onclick="event.stopPropagation();state.theme='${t.id}';state.viewMode='full';go('compose')">${I.pen}<span>写信</span></button>
+                    </div>
+                  </div>
+                  <div class="scroll-area" style="padding-bottom:84px;">
+                    <div class="stack">
+                      ${state.letters.slice(0, 5).map(l => `
+                        <div class="card tap" onclick="event.stopPropagation();enterFullFromPreview('${t.id}','${l.id}')">
+                          <div class="mail-row-top">
+                            <div class="mail-sender" style="font-weight:${l.unread?'600':'500'};">
+                              ${l.unread ? '<span class="unread-dot"></span>' : ''}
+                              <span>${esc(l.fromName)}</span>
+                            </div>
+                            <span class="mail-time tabular">${esc(l.time)}</span>
+                          </div>
+                          <div class="mail-preview">${esc(l.preview)}</div>
+                        </div>`).join('')}
+                    </div>
+                  </div>
+                  <div class="tabbar-wrap">
+                    <div class="tabbar">
+                      <div class="tab-item active">${I.mail}<span>信箱</span></div>
+                      <div class="tab-item">${I.penpals}<span>笔友</span></div>
+                      <div class="tab-item">${I.me}<span>我的</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="compare-caption" onclick="enterFullFromPreview('${t.id}')">
+                <div class="compare-title"><span class="mini-dot" style="background:${t.dot};"></span>${t.label}</div>
+                <div class="compare-sub">点击进入此配色完整 9 页</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>`;
+    }
+
+    /* ============================================================
+       完整体验模式：单一居中 390×780 手机视口 + 轻巧「演示状态 ▾」
+    ============================================================ */
+    function renderFullView() {
+      let inner = '';
+      switch (state.page) {
+        case 'bind': inner = viewBind(); break;
+        case 'inbox': inner = viewInbox(); break;
+        case 'read': inner = viewRead(); break;
+        case 'compose': inner = viewCompose(); break;
+        case 'drafts': inner = viewDrafts(); break;
+        case 'penpals': inner = viewPenpals(); break;
+        case 'penpal-edit': inner = viewPenpalEdit(); break;
+        case 'profile': inner = viewProfile(); break;
+        case 'settings': inner = viewSettings(); break;
+        default: inner = viewInbox();
+      }
+      if (['inbox', 'penpals', 'profile'].includes(state.page)) inner += renderTabBar();
+      if (drawer) inner += renderDrawer();
+
+      return `
+        <div class="full-wrap">
+          <div class="phone-frame" id="fullPhone" data-theme="${state.theme}">
+            <div class="app-inner">${inner}</div>
+          </div>
+
+          <div class="full-controls">
+            <div class="demo-pop" id="demoPop"></div>
+            <button class="demo-btn" onclick="state.ui.demoOpen=!state.ui.demoOpen;renderDemoPop()">演示状态 ▾</button>
+            <div class="theme-dots" title="快速切换配色">
+              ${THEMES.map(t => `<button class="t-dot ${state.theme===t.id?'active':''}" style="background:${t.dot};" title="${t.name}" onclick="state.theme='${t.id}';save();render()"></button>`).join('')}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderTabBar() {
+      const failCount = state.drafts.filter(d => d.status !== 'draft').length;
+      return `
+        <div class="tabbar-wrap">
+          <div class="tabbar">
+            <button class="tab-item ${state.page==='inbox'?'active':''}" onclick="go('inbox')">${I.mail}<span>信箱</span></button>
+            <button class="tab-item ${state.page==='penpals'?'active':''}" onclick="go('penpals')">${I.penpals}<span>笔友</span></button>
+            <button class="tab-item ${state.page==='profile'?'active':''}" onclick="go('profile')">${I.me}${failCount?'<span class="tab-badge"></span>':''}<span>我的</span></button>
+          </div>
+        </div>`;
+    }
+
+    /* ============================================================
+       1. 邮箱绑定页 (bind)
+    ============================================================ */
+    function viewBind() {
+      const p = PROVIDERS.find(x => x.id === state.ui.bindProvider) || PROVIDERS[0];
+      return `
+        <div class="sub-head">
+          <div class="sub-head-left">
+            ${state.account.bound ? `<button class="icon-sq" onclick="go('settings')">${I.back}</button>` : ''}
+            <span class="sub-title">绑定邮箱</span>
+          </div>
+          <button class="text-btn accent" onclick="state.ui.guideTab='${p.id}';drawer={type:'guide'};render()">授权码指引</button>
+        </div>
+        <div class="scroll-area no-tab fade-in">
+          <div style="font-size:13px;color:var(--ink-2);line-height:1.7;padding:2px 2px 12px;">
+            底层使用你的个人邮箱收发信，应用只放行白名单笔友来信，不拉取、不展示完整收件箱。
+          </div>
+
+          <div class="section-label">选择常见邮箱</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+            ${PROVIDERS.map(item => `
+              <button class="card tap" style="text-align:left;padding:12px 14px;${item.id===p.id?'background:#FFFFFF;':''}" onclick="state.ui.bindProvider='${item.id}';render()">
+                <div class="row-between">
+                  <span style="font-size:13.5px;font-weight:600;">${item.name}</span>
+                  ${item.id===p.id ? `<span class="unread-dot"></span>` : ''}
+                </div>
+                <div style="font-size:11.5px;color:var(--ink-3);margin-top:3px;">${item.sub}</div>
+              </button>`).join('')}
+          </div>
+
+          <div class="section-label">账号与授权码</div>
+          <div class="stack-sm">
+            <input class="input" id="bindEmail" type="email" placeholder="邮箱地址" value="${esc(state.account.email)}" />
+            <input class="input" type="password" placeholder="授权码 / 应用专用密码" value="••••••••••••" />
+          </div>
+
+          <div class="card tap row-between" style="margin-top:10px;padding:12px 14px;" onclick="state.ui.bindManual=!state.ui.bindManual;render()">
+            <span style="font-size:13px;color:var(--ink-2);">手动填写 IMAP / SMTP 服务器</span>
+            <span style="font-size:12px;color:var(--ink-3);">${state.ui.bindManual ? '收起' : '展开'}</span>
+          </div>
+
+          ${state.ui.bindManual ? `
+            <div class="stack-sm" style="margin-top:8px;">
+              <div style="display:grid;grid-template-columns:1fr 82px;gap:8px;">
+                <input class="input" value="${p.imapHost}" placeholder="IMAP 服务器" />
+                <input class="input tabular" value="${p.imapPort}" placeholder="端口" />
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 82px;gap:8px;">
+                <input class="input" value="${p.smtpHost}" placeholder="SMTP 服务器" />
+                <input class="input tabular" value="${p.smtpPort}" placeholder="端口" />
+              </div>
+              <div class="card row-between" style="padding:12px 14px;">
+                <span style="font-size:13px;">启用 SSL / TLS 加密</span>
+                <button class="pill-switch ${state.account.ssl?'on':''}" onclick="state.account.ssl=!state.account.ssl;render()"></button>
+              </div>
+            </div>` : ''}
+
+          <button class="btn primary full" style="margin-top:16px;" onclick="submitBind()">连接并继续</button>
+        </div>`;
+    }
+
+    function submitBind() {
+      const em = document.getElementById('bindEmail').value.trim();
+      if (!em || !em.includes('@')) return toast('请填写有效的邮箱地址');
+      const p = PROVIDERS.find(x => x.id === state.ui.bindProvider) || PROVIDERS[0];
+      state.account.email = em;
+      state.account.provider = p.name;
+      state.account.bound = true;
+      state.account.authExpired = false;
+      state.sim.emptyMode = 'emptyNoPenpal';
+      save();
+      toast('连接成功，请添加第一位笔友');
+      go('inbox');
+    }
+
+    /* ============================================================
+       2. 信箱主页 (inbox, Tab 1) — 严格精简 3 项
+    ============================================================ */
+    function viewInbox() {
+      return `
+        <div class="inbox-head">
+          <div>
+            <div class="inbox-title">信箱</div>
+            <div class="inbox-status">
+              ${state.sync.syncing ? `<span class="status-dot accent"></span><span>正在同步…</span>` : `<span>${esc(state.sync.lastText)}</span>`}
+            </div>
+          </div>
+          <div class="head-actions">
+            <button class="icon-sq" title="刷新同步" onclick="triggerSync()">${I.refresh}</button>
+            <button class="write-pill" onclick="go('compose')">${I.pen}<span>写信</span></button>
+          </div>
+        </div>
+
+        ${state.account.authExpired ? `
+          <div class="auth-banner">
+            <span>邮箱授权已失效，无法收发新信</span>
+            <button class="text-btn" style="color:var(--warn);padding:2px 6px;" onclick="state.account.authExpired=false;save();render();toast('已重新连接邮箱')">重连</button>
+          </div>` : ''}
+
+        <div class="scroll-area fade-in">
+          ${state.sim.emptyMode === 'emptyNoPenpal' ? `
+            <div class="empty">
+              <div class="empty-icon">${I.inboxEmpty}</div>
+              <div class="empty-title">还没有添加笔友</div>
+              <div class="empty-desc">不会拉取或展示完整收件箱。添加第一位笔友后，只放行对方来信。</div>
+              <button class="btn primary" onclick="go('penpal-edit')">添加第一位笔友</button>
+            </div>
+          ` : state.sim.emptyMode === 'emptyNoLetters' ? `
+            <div class="empty">
+              <div class="empty-icon">${I.inboxEmpty}</div>
+              <div class="empty-title">暂无白名单来信</div>
+              <div class="empty-desc">白名单过滤已开启，目前没有新的往来信件。</div>
+              <div style="display:flex;gap:8px;">
+                <button class="btn primary" onclick="go('compose')">写一封信</button>
+                <button class="btn soft" onclick="triggerSync()">检查同步</button>
+              </div>
+            </div>
+          ` : state.sync.syncing ? `
+            <div class="stack">
+              ${[1,2,3,4].map(() => `
+                <div class="card" style="padding:17px;">
+                  <div class="skel" style="width:26%;margin-bottom:11px;"></div>
+                  <div class="skel" style="width:82%;"></div>
+                </div>`).join('')}
+            </div>
+          ` : `
+            <div class="stack">
+              ${state.letters.map(l => `
+                <div class="card tap" onclick="go('read',{id:'${l.id}'})">
+                  <div class="mail-row-top">
+                    <div class="mail-sender" style="font-weight:${l.unread?'600':'500'};">
+                      ${l.unread ? '<span class="unread-dot"></span>' : ''}
+                      <span>${esc(l.fromName)}</span>
+                    </div>
+                    <span class="mail-time tabular">${esc(l.time)}</span>
+                  </div>
+                  <div class="mail-preview">${esc(l.preview)}</div>
+                </div>`).join('')}
+            </div>
+          `}
+        </div>`;
+    }
+
+    function triggerSync() {
+      if (state.account.authExpired) return toast('请先点击横幅重新连接邮箱');
+      if (state.sync.syncing) return;
+      state.sync.syncing = true;
+      render();
+      setTimeout(() => {
+        state.sync.syncing = false;
+        state.sync.lastText = '刚刚同步';
+        save();
+        render();
+        toast('已同步');
+      }, 850);
+    }
+
+    /* ============================================================
+       3. 信件阅读页 (read)
+    ============================================================ */
+    function viewRead() {
+      const l = state.letters.find(x => x.id === state.ui.currentLetterId) || state.letters[0];
+      if (!l) return `<div class="sub-head"><button class="icon-sq" onclick="go('inbox')">${I.back}</button></div>`;
+      const isRaw = state.ui.readMode === 'raw';
+
+      return `
+        <div class="sub-head">
+          <div class="sub-head-left">
+            <button class="icon-sq" onclick="go('inbox')">${I.back}</button>
+          </div>
+          <div class="head-actions">
+            <button class="icon-sq" style="color:${l.starred?'var(--accent)':'var(--ink-2)'};" onclick="toggleStar('${l.id}')">${l.starred?I.starFill:I.star}</button>
+            <button class="btn sm ${!isRaw?'tint':'soft'}" onclick="state.ui.readMode='clean';render()">纯净正文</button>
+            <button class="btn sm ${isRaw?'tint':'soft'}" onclick="state.ui.readMode='raw';render()">原始 HTML</button>
+          </div>
+        </div>
+
+        <div class="scroll-area no-tab fade-in">
+          ${!isRaw ? `
+            <div class="letter-paper">
+              <div class="row-between" style="margin-bottom:6px;">
+                <span style="font-size:15px;font-weight:600;">${esc(l.fromName)}</span>
+                <span class="tabular" style="font-size:12px;color:var(--ink-3);">${esc(l.fullTime)}</span>
+              </div>
+              <button class="text-btn" style="padding:2px 0 12px;font-size:12px;color:var(--ink-3);" onclick="state.ui.headerOpen=!state.ui.headerOpen;render()">
+                ${state.ui.headerOpen ? '收起邮件头' : '查看邮件头'}
+              </button>
+              ${state.ui.headerOpen ? `
+                <div style="background:rgba(30,43,56,0.04);border-radius:10px;padding:10px 12px;font-size:12px;color:var(--ink-2);line-height:1.7;margin-bottom:14px;">
+                  <div>发件：${esc(l.fromEmail)}</div>
+                  <div>收件：${esc(l.toEmail)}</div>
+                  <div>已剥离历史引用与签名档</div>
+                </div>` : ''}
+
+              ${l.subject ? `<div style="font-size:18px;font-weight:600;line-height:1.45;margin-bottom:16px;">${esc(l.subject)}</div>` : ''}
+              <div style="font-size:15px;line-height:1.85;letter-spacing:0.015em;color:var(--ink);white-space:pre-wrap;">${esc(l.body)}</div>
+
+              ${l.attachments && l.attachments.length ? `
+                <div class="stack-sm" style="margin-top:20px;">
+                  ${l.attachments.map(a => `
+                    <div class="card tap row-between" style="background:rgba(30,43,56,0.04);padding:11px 13px;border-radius:12px;" onclick="toast('已保存 ${esc(a.name)} 到本地')">
+                      <span style="display:flex;align-items:center;gap:7px;font-size:13px;">${I.file}<span>${esc(a.name)}</span></span>
+                      <span class="tabular" style="font-size:12px;color:var(--ink-3);">${esc(a.size)} · 保存</span>
+                    </div>`).join('')}
+                </div>` : ''}
+            </div>
+          ` : `
+            <div class="raw-html-box">${l.rawHtml}</div>
+          `}
+        </div>
+
+        <div class="bottom-action">
+          <button class="btn primary full" onclick="go('compose',{toEmail:'${esc(l.fromEmail)}',toName:'${esc(l.fromName)}',subject:'Re: ${esc((l.subject||'').replace(/^Re:\s*/,''))}'})">
+            ${I.reply}<span>回信</span>
+          </button>
+        </div>`;
+    }
+
+    function toggleStar(id) {
+      const l = state.letters.find(x => x.id === id);
+      if (!l) return;
+      l.starred = !l.starred;
+      save(); render();
+      toast(l.starred ? '已星标收藏' : '已取消星标');
+    }
+
+    /* ============================================================
+       4. 写信 / 回信编辑页 (compose)
+    ============================================================ */
+    function viewCompose() {
+      if (!draftBuf) initCompose();
+      const c = draftBuf;
+      const isNew = c.toEmail.includes('@') && !inWhitelist(c.toEmail);
+
+      return `
+        <div class="sub-head">
+          <div class="sub-head-left">
+            <button class="icon-sq" onclick="closeCompose()">${I.back}</button>
+            <span style="font-size:12px;color:var(--ink-3);" id="draftTip">${esc(c.tip)}</span>
+          </div>
+          <button class="btn primary sm" onclick="sendCompose()">发送</button>
+        </div>
+
+        <div class="scroll-area no-tab fade-in">
+          ${c.errBanner ? `
+            <div class="card" style="background:var(--danger-soft);color:var(--danger);margin-bottom:10px;padding:13px 14px;">
+              <div style="font-size:13px;font-weight:600;margin-bottom:4px;">${esc(c.errBanner.title)}</div>
+              <div style="font-size:12px;line-height:1.6;margin-bottom:10px;">${esc(c.errBanner.desc)}</div>
+              <div style="display:flex;gap:8px;">
+                <button class="btn soft sm" onclick="go('drafts')">去草稿箱</button>
+                <button class="btn primary sm" onclick="sendCompose()">重试</button>
+              </div>
+            </div>` : ''}
+
+          <div class="stack-sm">
+            <div class="card" style="padding:12px 14px;">
+              <div class="row-between">
+                <input class="input-bare" type="email" placeholder="收件人邮箱" value="${esc(c.toEmail)}" oninput="onCompose('toEmail', this.value)" />
+                <button class="text-btn accent" style="font-size:12px;white-space:nowrap;" onclick="drawer={type:'pickPenpal'};render()">选笔友</button>
+              </div>
+            </div>
+
+            ${isNew ? `
+              <div class="card" style="padding:11px 14px;">
+                <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2);cursor:pointer;">
+                  <input type="checkbox" ${c.addWl?'checked':''} onchange="draftBuf.addWl=this.checked;render()" />
+                  <span>同时加入白名单</span>
+                </label>
+                ${c.addWl ? `<input class="input-bare" style="margin-top:8px;font-size:13px;" placeholder="备注昵称（选填）" value="${esc(c.newNick)}" oninput="onCompose('newNick', this.value)" />` : ''}
+              </div>` : ''}
+
+            <div class="card" style="padding:12px 14px;">
+              <input class="input-bare" placeholder="标题（选填）" value="${esc(c.subject)}" oninput="onCompose('subject', this.value)" />
+            </div>
+
+            <div class="letter-paper" style="min-height:240px;">
+              <textarea class="input-bare" rows="9" style="resize:none;line-height:1.85;font-size:15px;" placeholder="写点什么…" oninput="onCompose('body', this.value)">${esc(c.body)}</textarea>
+            </div>
+
+            ${c.attachments.map((a, i) => `
+              <div class="card row-between" style="padding:10px 14px;">
+                <span style="font-size:13px;">${esc(a.name)} <span style="color:var(--ink-3);">(${esc(a.size)})</span></span>
+                <button class="text-btn" style="padding:2px 4px;" onclick="draftBuf.attachments.splice(${i},1);render()">${I.close}</button>
+              </div>`).join('')}
+
+            <button class="btn soft full" style="justify-content:flex-start;" onclick="drawer={type:'attach'};render()">+ 添加图片或附件</button>
+          </div>
+        </div>`;
+    }
+
+    function onCompose(k, v) {
+      const hadAt = draftBuf.toEmail.includes('@');
+      draftBuf[k] = v;
+      draftBuf.tip = '保存中…';
+      const el = document.getElementById('draftTip');
+      if (el) el.textContent = draftBuf.tip;
+      if (k === 'toEmail' && hadAt !== v.includes('@')) render();
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        persistDraft('draft', '');
+        const tip = document.getElementById('draftTip');
+        if (tip) tip.textContent = draftBuf.tip;
+      }, 450);
+    }
+
+    function persistDraft(status = 'draft', reason = '') {
+      const c = draftBuf;
+      if (!c || (!c.toEmail && !c.subject && !c.body && !c.attachments.length)) return;
+      const t = hhmm();
+      c.tip = `已存草稿 ${t}`;
+      if (c.draftId) {
+        const d = state.drafts.find(x => x.id === c.draftId);
+        if (d) Object.assign(d, { toEmail: c.toEmail, toName: c.toName || c.toEmail, subject: c.subject, body: c.body, savedAt: `今天 ${t}`, status, reason, attachments: [...c.attachments] });
+      } else {
+        c.draftId = 'd' + Date.now();
+        state.drafts.unshift({ id: c.draftId, toEmail: c.toEmail, toName: c.toName || c.toEmail || '未填收件人', subject: c.subject, body: c.body, savedAt: `今天 ${t}`, status, reason, attachments: [...c.attachments] });
+      }
+      save();
+    }
+
+    function closeCompose() {
+      persistDraft('draft', '');
+      go(state.prevPage || 'inbox');
+    }
+
+    function sendCompose() {
+      const c = draftBuf;
+      if (!c.toEmail.includes('@')) return toast('请填写收件人邮箱');
+      if (!c.body.trim()) return toast('请先写点内容');
+
+      const overSize = c.attachments.some(a => (a.mb || 0) > 20);
+      const sim = state.sim.sendSim;
+      if (sim !== 'ok' || overSize) {
+        const code = overSize ? 'size' : sim;
+        const map = {
+          network: '当前网络已断开，信件未发出，已存入草稿箱。',
+          size: '附件超过 20 MB 上限，已被服务器拒收，已存入草稿箱。',
+          bounce: `收件地址不存在，已被对方服务器退信（550）：${c.toEmail}`
+        };
+        persistDraft(code, map[code]);
+        c.errBanner = { title: failLabel(code), desc: map[code] };
+        return render();
+      }
+
+      if (!inWhitelist(c.toEmail) && c.addWl) {
+        state.penpals.push({ id: 'p' + Date.now(), name: c.newNick.trim() || c.toEmail.split('@')[0], emails: [c.toEmail.trim()], keyword: '', paused: false });
+      }
+      if (c.draftId) state.drafts = state.drafts.filter(x => x.id !== c.draftId);
+      draftBuf = null;
+      save();
+      toast('已发送');
+      go('inbox');
+    }
+
+    /* ============================================================
+       5. 草稿箱页 (drafts)
+    ============================================================ */
+    function viewDrafts() {
+      return `
+        <div class="sub-head">
+          <div class="sub-head-left">
+            <button class="icon-sq" onclick="go('profile')">${I.back}</button>
+            <span class="sub-title">草稿箱</span>
+          </div>
+          <span class="tabular" style="font-size:12.5px;color:var(--ink-3);">${state.drafts.length}</span>
+        </div>
+        <div class="scroll-area no-tab fade-in">
+          ${state.drafts.length === 0 ? `<div class="empty"><div class="empty-desc">暂时没有草稿或未发出的信件。</div></div>` : `
+            <div class="stack">
+              ${state.drafts.map(d => `
+                <div class="card">
+                  <div class="row-between" style="margin-bottom:6px;">
+                    <span style="font-size:14.5px;font-weight:600;">${esc(d.toName || d.toEmail)}</span>
+                    <span class="badge ${d.status==='draft'?'muted':'danger'}">${failLabel(d.status)}</span>
+                  </div>
+                  <div style="font-size:13px;color:var(--ink-2);line-height:1.55;margin-bottom:8px;">${esc((d.body||'').slice(0,56))}</div>
+                  ${d.reason ? `<div style="font-size:11.5px;color:var(--danger);margin-bottom:10px;">${esc(d.reason)}</div>` : ''}
+                  <div class="row-between">
+                    <span class="tabular" style="font-size:11.5px;color:var(--ink-3);">${esc(d.savedAt)}</span>
+                    <div style="display:flex;gap:6px;">
+                      <button class="btn soft sm" onclick="go('compose',{draftId:'${d.id}'})">继续编辑</button>
+                      ${d.status!=='draft' ? `<button class="btn primary sm" onclick="retryDraft('${d.id}')">重试</button>` : ''}
+                      <button class="text-btn danger" style="font-size:12px;padding:4px 6px;" onclick="confirmDeleteDraft('${d.id}')">删除</button>
+                    </div>
+                  </div>
+                </div>`).join('')}
+            </div>`}
+        </div>`;
+    }
+
+    function retryDraft(id) {
+      const d = state.drafts.find(x => x.id === id);
+      if (!d) return;
+      if (state.sim.sendSim !== 'ok') {
+        d.status = state.sim.sendSim;
+        save(); render();
+        return toast(failLabel(d.status));
+      }
+      state.drafts = state.drafts.filter(x => x.id !== id);
+      save(); render();
+      toast('已重新发送');
+    }
+
+    function confirmDeleteDraft(id) {
+      drawer = {
+        type: 'confirm', title: '删除草稿',
+        desc: '仅删除本机保存的草稿。邮箱服务器上的原邮件不会被删除。',
+        okText: '删除', danger: true,
+        onOk: () => { state.drafts = state.drafts.filter(x => x.id !== id); save(); toast('已删除草稿'); }
+      };
+      render();
+    }
+
+    /* ============================================================
+       6. 笔友列表 / 白名单管理页 (penpals, Tab 2)
+    ============================================================ */
+    function viewPenpals() {
+      const q = (state.ui.penpalSearch || '').trim().toLowerCase();
+      const list = state.penpals.filter(p => !q || p.name.toLowerCase().includes(q) || p.emails.some(e => e.toLowerCase().includes(q)) || (p.keyword||'').toLowerCase().includes(q));
+
+      return `
+        <div class="inbox-head">
+          <div>
+            <div class="inbox-title">笔友</div>
+            <div class="inbox-status">仅接收下列白名单来信</div>
+          </div>
+          <button class="write-pill" onclick="go('penpal-edit')">${I.plus}<span>添加</span></button>
+        </div>
+        <div class="scroll-area fade-in">
+          <div style="position:relative;margin-bottom:12px;">
+            <span style="position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--ink-3);pointer-events:none;">${I.search}</span>
+            <input class="input" style="padding-left:36px;" placeholder="搜索昵称、邮箱或暗号" value="${esc(state.ui.penpalSearch)}" oninput="state.ui.penpalSearch=this.value;render()" />
+          </div>
+
+          <div class="stack">
+            ${list.map(p => `
+              <div class="card tap row-between" onclick="go('penpal-edit',{id:'${p.id}'})">
+                <div style="min-width:0;flex:1;">
+                  <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
+                    <span style="font-size:14.5px;font-weight:600;">${esc(p.name)}</span>
+                    ${p.keyword ? `<span class="badge">暗号：${esc(p.keyword)}</span>` : ''}
+                    ${p.paused ? `<span class="badge muted">已暂缓</span>` : ''}
+                  </div>
+                  <div style="font-size:12px;color:var(--ink-3);">${p.emails.length} 个邮箱 · ${esc(p.emails[0])}</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:7px;" onclick="event.stopPropagation()">
+                  <span style="font-size:11.5px;color:var(--ink-3);">暂缓</span>
+                  <button class="pill-switch ${p.paused?'on':''}" onclick="togglePause('${p.id}')"></button>
+                </div>
+              </div>`).join('')}
+          </div>
+        </div>`;
+    }
+
+    function togglePause(id) {
+      const p = state.penpals.find(x => x.id === id);
+      if (!p) return;
+      p.paused = !p.paused;
+      save(); render();
+      toast(p.paused ? '已暂缓接收新信，保留历史记录' : '已恢复接收');
+    }
+
+    /* ============================================================
+       7. 添加 / 编辑笔友页 (penpal-edit)
+    ============================================================ */
+    function viewPenpalEdit() {
+      const p = state.penpals.find(x => x.id === state.ui.editingPenpalId);
+      const isEdit = !!p;
+      const emails = p ? p.emails : [''];
+
+      return `
+        <div class="sub-head">
+          <div class="sub-head-left">
+            <button class="icon-sq" onclick="go('penpals')">${I.back}</button>
+            <span class="sub-title">${isEdit ? '编辑笔友' : '添加笔友'}</span>
+          </div>
+          <button class="btn primary sm" onclick="savePenpal()">保存</button>
+        </div>
+        <div class="scroll-area no-tab fade-in">
+          <div class="section-label">昵称备注</div>
+          <input class="input" id="pName" placeholder="例如 陈默" value="${esc(p ? p.name : '')}" />
+
+          <div class="section-label">绑定邮箱地址</div>
+          <div class="stack-sm" id="pEmails">
+            ${emails.map((em, i) => `
+              <div style="display:flex;gap:8px;align-items:center;">
+                <input class="input p-em" type="email" placeholder="name@example.com" value="${esc(em)}" />
+                ${i>0 ? `<button class="icon-sq" onclick="this.parentElement.remove()">${I.close}</button>` : ''}
+              </div>`).join('')}
+          </div>
+          <button class="text-btn accent" style="padding:8px 4px;font-size:12.5px;" onclick="addEmailInput()">+ 添加备用邮箱</button>
+
+          <div class="section-label">标题关键词 / 暗号（选填）</div>
+          <input class="input" id="pKw" placeholder="例如 长信" value="${esc(p ? p.keyword : '')}" />
+
+          <div class="card" style="margin-top:12px;padding:13px 14px;">
+            <label style="display:flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer;">
+              <input type="checkbox" id="pBackfill" />
+              <span>保存后回溯拉取历史邮件</span>
+            </label>
+          </div>
+
+          ${isEdit ? `
+            <button class="btn danger full" style="margin-top:16px;" onclick="confirmRemovePenpal('${p.id}')">移除笔友</button>` : ''}
+        </div>`;
+    }
+
+    function addEmailInput() {
+      const box = document.getElementById('pEmails');
+      const div = document.createElement('div');
+      div.style.cssText = 'display:flex;gap:8px;align-items:center;';
+      div.innerHTML = `<input class="input p-em" type="email" placeholder="备用邮箱地址" /><button class="icon-sq" onclick="this.parentElement.remove()">${I.close}</button>`;
+      box.appendChild(div);
+    }
+
+    function savePenpal() {
+      const name = document.getElementById('pName').value.trim();
+      const emails = Array.from(document.querySelectorAll('.p-em')).map(e => e.value.trim()).filter(Boolean);
+      const keyword = document.getElementById('pKw').value.trim();
+      const backfill = document.getElementById('pBackfill').checked;
+      if (!name) return toast('请填写昵称');
+      if (!emails.length || !emails.every(e => e.includes('@'))) return toast('请填写有效邮箱');
+
+      const p = state.penpals.find(x => x.id === state.ui.editingPenpalId);
+      if (p) { p.name = name; p.emails = emails; p.keyword = keyword; }
+      else {
+        state.penpals.push({ id: 'p' + Date.now(), name, emails, keyword, paused: false });
+        if (state.sim.emptyMode === 'emptyNoPenpal') state.sim.emptyMode = 'normal';
+      }
+      save();
+      toast(backfill ? '已保存，正在回溯历史邮件' : '已保存');
+      go('penpals');
+    }
+
+    function confirmRemovePenpal(id) {
+      drawer = {
+        type: 'confirm', title: '移除笔友',
+        desc: '不会删除邮箱服务器上的原邮件，仅停止在来信中展示。',
+        okText: '移除笔友', danger: true,
+        onOk: () => { state.penpals = state.penpals.filter(x => x.id !== id); save(); toast('已移除笔友'); go('penpals'); }
+      };
+      render();
+    }
+
+    /* ============================================================
+       8. 我的 / 设置主页 (profile, Tab 3)
+    ============================================================ */
+    function viewProfile() {
+      const failCount = state.drafts.filter(d => d.status !== 'draft').length;
+      return `
+        <div class="inbox-head">
+          <div class="inbox-title">我的</div>
+        </div>
+        <div class="scroll-area fade-in">
+          <div class="stack">
+            <div class="card tap row-between" onclick="go('settings')">
+              <div>
+                <div style="font-size:15px;font-weight:600;margin-bottom:4px;">${esc(state.account.email)}</div>
+                <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2);">
+                  <span class="status-dot ${state.account.authExpired?'warn':'ok'}"></span>
+                  <span>${esc(state.account.provider)} · ${state.account.authExpired?'授权已失效':'连接正常'}</span>
+                </div>
+              </div>
+              <span style="color:var(--ink-3);">${I.chev}</span>
+            </div>
+
+            <div class="card">
+              <div style="font-size:13.5px;font-weight:500;margin-bottom:10px;">配色氛围</div>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+                ${THEMES.map(t => `
+                  <button class="btn sm ${state.theme===t.id?'tint':'soft'}" style="background:${state.theme===t.id?'var(--accent-soft)':'rgba(30,43,56,0.04)'};" onclick="state.theme='${t.id}';save();render()">
+                    <span class="mini-dot" style="background:${t.dot};"></span>${t.name}
+                  </button>`).join('')}
+              </div>
+            </div>
+
+            <div class="card tap row-between" onclick="go('drafts')">
+              <span style="font-size:14px;">草稿箱</span>
+              <span style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-3);" class="tabular">
+                ${failCount ? `<span class="badge danger">${failCount} 待处理</span>` : ''}
+                <span>${state.drafts.length}</span>${I.chev}
+              </span>
+            </div>
+
+            <div class="card tap row-between" onclick="go('settings')">
+              <span style="font-size:14px;">邮箱账号与同步设置</span>
+              <span style="color:var(--ink-3);">${I.chev}</span>
+            </div>
+
+            <div class="card tap row-between" onclick="go('bind')">
+              <span style="font-size:14px;">重新绑定 / 切换账号</span>
+              <span style="color:var(--ink-3);">${I.chev}</span>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    /* ============================================================
+       9. 邮箱账号与同步设置页 (settings)
+    ============================================================ */
+    function viewSettings() {
+      return `
+        <div class="sub-head">
+          <div class="sub-head-left">
+            <button class="icon-sq" onclick="go('profile')">${I.back}</button>
+            <span class="sub-title">账号与同步</span>
+          </div>
+        </div>
+        <div class="scroll-area no-tab fade-in">
+          <div class="section-label">连接状态诊断</div>
+          <div class="card">
+            <div class="row-between">
+              <div>
+                <div style="font-size:14px;font-weight:600;">${esc(state.account.email)}</div>
+                <div style="font-size:12px;color:var(--ink-3);margin-top:3px;">IMAP / SMTP · ${state.account.authExpired?'授权已失效':'正常'}</div>
+              </div>
+              <button class="btn tint sm" onclick="runDiag()">诊断连接</button>
+            </div>
+            ${state.sync.diag ? `
+              <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(30,43,56,0.06);font-size:12.5px;line-height:1.9;">
+                ${state.sync.diag.map(d => `<div class="row-between"><span style="color:var(--ink-2);">${d.name}</span><span class="tabular" style="color:${d.ok?'var(--ok)':'var(--danger)'};">${d.val}</span></div>`).join('')}
+              </div>` : ''}
+          </div>
+
+          <div class="section-label">同步偏好</div>
+          <div class="stack-sm">
+            <div class="card row-between">
+              <span style="font-size:14px;">收信频率</span>
+              <select style="border:none;background:transparent;font-size:13px;color:var(--ink-2);outline:none;" onchange="state.sync.freq=this.value;save();toast('收信频率：'+this.value)">
+                ${['每 15 分钟','每 30 分钟','每小时','仅手动'].map(v=>`<option ${state.sync.freq===v?'selected':''}>${v}</option>`).join('')}
+              </select>
+            </div>
+            <div class="card row-between">
+              <span style="font-size:14px;">仅 Wi-Fi 下载附件</span>
+              <button class="pill-switch ${state.sync.wifiOnly?'on':''}" onclick="state.sync.wifiOnly=!state.sync.wifiOnly;save();render()"></button>
+            </div>
+          </div>
+
+          <div class="section-label">账号操作</div>
+          <div class="stack-sm">
+            <div class="card tap" onclick="state.account.authExpired=false;save();render();toast('已重新授权')">重新授权</div>
+            <div class="card tap row-between" onclick="confirmClearCache()">
+              <span>清除本地缓存</span>
+              <span class="tabular" style="font-size:12.5px;color:var(--ink-3);">${state.sync.cacheMB.toFixed(1)} MB</span>
+            </div>
+            <div class="card tap" style="color:var(--danger);" onclick="confirmUnbind()">解绑当前账号</div>
+          </div>
+        </div>`;
+    }
+
+    function runDiag() {
+      state.sync.diag = [{ name: 'IMAP 连通', ok: true, val: '检测中…' }, { name: 'SMTP 连通', ok: true, val: '等待' }];
+      render();
+      setTimeout(() => {
+        const exp = state.account.authExpired;
+        state.sync.diag = [
+          { name: 'IMAP 连通', ok: !exp, val: exp ? '授权失效' : '118 ms' },
+          { name: 'SMTP 连通', ok: !exp, val: exp ? '需重新授权' : '142 ms' },
+          { name: '白名单规则', ok: true, val: `${state.penpals.length} 位生效中` }
+        ];
+        render();
+      }, 600);
+    }
+
+    function confirmClearCache() {
+      drawer = {
+        type: 'confirm', title: '清除本地缓存',
+        desc: `将清理 ${state.sync.cacheMB.toFixed(1)} MB 本地缓存。邮箱服务器上的原邮件不会被删除。`,
+        okText: '清除',
+        onOk: () => { state.sync.cacheMB = 0; save(); toast('已清除本地缓存'); }
+      };
+      render();
+    }
+
+    function confirmUnbind() {
+      drawer = {
+        type: 'confirm', title: '解绑账号',
+        desc: '仅解除本应用与当前邮箱的连接。邮箱服务器上的原邮件不会被删除。',
+        okText: '解绑', danger: true,
+        onOk: () => { state.account.bound = false; save(); go('bind'); }
+      };
+      render();
+    }
+
+    /* ============================================================
+       底部柔和圆角抽屉
+    ============================================================ */
+    function renderDrawer() {
+      if (drawer.type === 'guide') {
+        const cur = PROVIDERS.find(x => x.id === state.ui.guideTab) || PROVIDERS[0];
+        return `
+          <div class="drawer-mask" onclick="if(event.target===this){drawer=null;render()}">
+            <div class="drawer">
+              <div class="row-between" style="margin-bottom:12px;">
+                <span class="drawer-title" style="margin:0;">授权码开启指引</span>
+                <button class="icon-sq" onclick="drawer=null;render()">${I.close}</button>
+              </div>
+              <div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;">
+                ${PROVIDERS.slice(0,4).map(p => `<button class="btn sm ${p.id===cur.id?'primary':'soft'}" onclick="state.ui.guideTab='${p.id}';render()">${p.name}</button>`).join('')}
+              </div>
+              <ol style="margin:0;padding-left:18px;font-size:13.5px;color:var(--ink-2);line-height:1.9;">
+                ${cur.guide.map(s => `<li>${esc(s)}</li>`).join('')}
+              </ol>
+            </div>
+          </div>`;
+      }
+      if (drawer.type === 'pickPenpal') {
+        return `
+          <div class="drawer-mask" onclick="if(event.target===this){drawer=null;render()}">
+            <div class="drawer">
+              <div class="row-between" style="margin-bottom:12px;">
+                <span class="drawer-title" style="margin:0;">选择笔友</span>
+                <button class="icon-sq" onclick="drawer=null;render()">${I.close}</button>
+              </div>
+              <div class="stack-sm">
+                ${state.penpals.map(p => `
+                  <div class="card tap row-between" style="background:#F4F6F9;" onclick="draftBuf.toEmail='${esc(p.emails[0])}';draftBuf.toName='${esc(p.name)}';drawer=null;render()">
+                    <span style="font-size:14px;font-weight:500;">${esc(p.name)}</span>
+                    <span style="font-size:12px;color:var(--ink-3);">${esc(p.emails[0])}</span>
+                  </div>`).join('')}
+              </div>
+            </div>
+          </div>`;
+      }
+      if (drawer.type === 'attach') {
+        const items = [
+          { name: '河边晚霞.jpg', size: '1.8 MB', mb: 1.8 },
+          { name: '读书笔记.pdf', size: '3.6 MB', mb: 3.6 },
+          { name: '原画视频.mov', size: '24.5 MB · 超限测试', mb: 24.5 }
+        ];
+        return `
+          <div class="drawer-mask" onclick="if(event.target===this){drawer=null;render()}">
+            <div class="drawer">
+              <div class="row-between" style="margin-bottom:12px;">
+                <span class="drawer-title" style="margin:0;">添加图片或附件</span>
+                <button class="icon-sq" onclick="drawer=null;render()">${I.close}</button>
+              </div>
+              <div class="stack-sm">
+                ${items.map(it => `
+                  <div class="card tap row-between" style="background:#F4F6F9;" onclick="draftBuf.attachments.push(${JSON.stringify(it).replace(/"/g,'&quot;')});drawer=null;render()">
+                    <span style="font-size:13.5px;">${esc(it.name)}</span>
+                    <span class="tabular" style="font-size:12px;color:var(--ink-3);">${esc(it.size)}</span>
+                  </div>`).join('')}
+              </div>
+            </div>
+          </div>`;
+      }
+      if (drawer.type === 'confirm') {
+        window.__onOk = drawer.onOk;
+        return `
+          <div class="drawer-mask" onclick="if(event.target===this){drawer=null;render()}">
+            <div class="drawer">
+              <div class="drawer-title">${esc(drawer.title)}</div>
+              <div class="drawer-desc">${esc(drawer.desc)}</div>
+              <div class="drawer-btns">
+                <button class="btn soft" style="background:#F2F4F7;" onclick="drawer=null;render()">取消</button>
+                <button class="btn ${drawer.danger?'danger':'primary'}" onclick="const fn=window.__onOk;drawer=null;if(fn)fn();render()">${esc(drawer.okText||'确定')}</button>
+              </div>
+            </div>
+          </div>`;
+      }
+      return '';
+    }
+
+    /* ============================================================
+       轻巧「演示状态 ▾」浮层菜单
+    ============================================================ */
+    const PAGES = [
+      ['bind','1. 绑定'],['inbox','2. 信箱'],['read','3. 阅读'],
+      ['compose','4. 写信'],['drafts','5. 草稿'],['penpals','6. 笔友'],
+      ['penpal-edit','7. 编辑'],['profile','8. 我的'],['settings','9. 设置']
+    ];
+
+    function renderDemoPop() {
+      const pop = document.getElementById('demoPop');
+      if (!pop) return;
+      pop.classList.toggle('open', !!state.ui.demoOpen);
+      pop.innerHTML = `
+        <div class="pop-cap">页面跳转</div>
+        <div class="pop-g3">
+          ${PAGES.map(([id,n]) => `<button class="pop-item ${state.page===id?'active':''}" onclick="go('${id}')">${n}</button>`).join('')}
+        </div>
+        <div class="pop-cap">空态与异常</div>
+        <div class="pop-g2">
+          <button class="pop-item" onclick="setDemo('normal')">正常信箱</button>
+          <button class="pop-item" onclick="setDemo('emptyNoPenpal')">还没加笔友</button>
+          <button class="pop-item" onclick="setDemo('emptyNoLetters')">暂无来信</button>
+          <button class="pop-item" onclick="setDemo('syncing')">同步骨架屏</button>
+          <button class="pop-item" onclick="setDemo('expired')">授权失效横幅</button>
+          <button class="pop-item" onclick="resetDemo()">重置演示数据</button>
+        </div>
+        <div class="pop-cap">发信失败模拟</div>
+        <div class="pop-g2">
+          ${[['ok','正常发出'],['network','网络断开未发出'],['size','附件超限被拒'],['bounce','地址不存在退信']].map(([k,n]) => `
+            <button class="pop-item ${state.sim.sendSim===k?'active':''}" onclick="state.sim.sendSim='${k}';save();renderDemoPop();toast('发信模拟：${n}')">${n}</button>`).join('')}
+        </div>`;
+    }
+
+    function setDemo(mode) {
+      state.page = 'inbox';
+      state.sim.emptyMode = 'normal';
+      state.sync.syncing = false;
+      state.account.authExpired = false;
+      state.ui.demoOpen = false;
+      if (mode === 'emptyNoPenpal') state.sim.emptyMode = 'emptyNoPenpal';
+      if (mode === 'emptyNoLetters') state.sim.emptyMode = 'emptyNoLetters';
+      if (mode === 'syncing') state.sync.syncing = true;
+      if (mode === 'expired') state.account.authExpired = true;
+      save();
+      render();
+    }
+
+    render();
+  </script>
+</body>
+</html>

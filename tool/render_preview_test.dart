@@ -1,0 +1,69 @@
+// Local visual review: flutter test tool/render_preview_test.dart
+// Uses an installed system font only for rendering; no system fonts are bundled.
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:email_friend/data/controller.dart';
+import 'package:email_friend/main.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import '../test/support/memory_store.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    final font = File('C:/Windows/Fonts/msyh.ttc');
+    if (font.existsSync()) {
+      await (FontLoader('Microsoft YaHei')..addFont(
+            Future.value(ByteData.sublistView(font.readAsBytesSync())),
+          ))
+          .load();
+    }
+  });
+  testWidgets(
+    'render review images',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      final c = MailController(MemoryStore());
+      await c.initialize(seedJson: File('assets/seed.json').readAsStringSync());
+      final key = GlobalKey();
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: key,
+          child: MyApp(controller: c),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> capture(String name) async {
+        final boundary =
+            key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        await tester.runAsync(() async {
+          final image = await boundary.toImage();
+          final bytes = (await image.toByteData(
+            format: ui.ImageByteFormat.png,
+          ))!;
+          await Directory('build/previews').create(recursive: true);
+          await File(
+            'build/previews/$name.png',
+          ).writeAsBytes(bytes.buffer.asUint8List());
+          image.dispose();
+        });
+      }
+
+      await capture('comparison');
+      await tester.tap(find.text('A · 晴光蓝青'));
+      await tester.pumpAndSettle();
+      await capture('inbox');
+      await tester.tap(find.text('陈默'));
+      await tester.pumpAndSettle();
+      await capture('reading');
+      await tester.tap(find.text('回信'));
+      await tester.pumpAndSettle();
+      await capture('compose');
+      await tester.pumpWidget(const SizedBox());
+      await tester.binding.setSurfaceSize(null);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+}

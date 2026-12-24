@@ -1,0 +1,12 @@
+# Keep source and documentation consistent across Windows, macOS and Linux.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.jar binary
+*.ttf binary
+*.otf binary
+*.woff2 binary

@@ -1,0 +1,71 @@
+import 'package:flutter/material.dart';
+import 'data/controller.dart';
+import 'data/storage.dart';
+import 'ui/mail_app.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const MyApp());
+}
+
+class MyApp extends StatefulWidget {
+  const MyApp({super.key, this.controller});
+  final MailController? controller;
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  late Future<MailController> ready;
+  @override
+  void initState() {
+    super.initState();
+    ready = initialize();
+  }
+
+  Future<MailController> initialize() async {
+    if (widget.controller != null) return widget.controller!;
+    final c = MailController(await LocalStore.open());
+    await c.initialize();
+    return c;
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: '来信',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      useMaterial3: true,
+      fontFamily: 'Microsoft YaHei',
+      fontFamilyFallback: const ['PingFang SC', 'Noto Sans SC', 'sans-serif'],
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF3E78A8)),
+      scaffoldBackgroundColor: const Color(0xFFF6F7F9),
+    ),
+    home: FutureBuilder<MailController>(
+      future: ready,
+      builder: (context, snapshot) {
+        if (snapshot.hasData) return MailApp(controller: snapshot.data!);
+        return Scaffold(
+          body: Center(
+            child: snapshot.hasError
+                ? Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('无法打开本地数据库，请检查存储权限或浏览器隐私设置。'),
+                        const SizedBox(height: 16),
+                        FilledButton(
+                          onPressed: () => setState(() => ready = initialize()),
+                          child: const Text('重试'),
+                        ),
+                      ],
+                    ),
+                  )
+                : const CircularProgressIndicator(strokeWidth: 2),
+          ),
+        );
+      },
+    ),
+  );
+}
