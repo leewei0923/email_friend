@@ -24,7 +24,7 @@ void main() {
   testWidgets(
     'render review images',
     (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      await tester.binding.setSurfaceSize(const Size(390, 844));
       final c = MailController(MemoryStore());
       await c.initialize(seedJson: File('assets/seed.json').readAsStringSync());
       final key = GlobalKey();
@@ -51,9 +51,6 @@ void main() {
         });
       }
 
-      await capture('comparison');
-      await tester.tap(find.text('A · 晴光蓝青'));
-      await tester.pumpAndSettle();
       await capture('inbox');
       await tester.tap(find.text('陈默'));
       await tester.pumpAndSettle();
@@ -61,6 +58,11 @@ void main() {
       await tester.tap(find.text('回信'));
       await tester.pumpAndSettle();
       await capture('compose');
+      await tester.tap(find.bySemanticsLabel('返回').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('我的'));
+      await tester.pumpAndSettle();
+      await capture('profile');
       await tester.pumpWidget(const SizedBox());
       await tester.binding.setSurfaceSize(null);
     },

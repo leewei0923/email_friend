@@ -1,8 +1,10 @@
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+
+import 'pastel.dart';
+export 'pastel.dart';
 
 const canvasColor = Color(0xFFF6F7F9);
 const danger = Color(0xFFC25353);
@@ -94,9 +96,10 @@ extension PaletteContext on BuildContext {
       dependOnInheritedWidgetOfExactType<PaletteScope>()!.palette;
 }
 
-class GradientCanvas extends CustomPainter {
-  GradientCanvas(this.palette);
+class PastelCanvasPainter extends CustomPainter {
+  PastelCanvasPainter(this.palette, {this.pixelRatio = 1});
   final MailPalette palette;
+  final double pixelRatio;
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
@@ -106,7 +109,10 @@ class GradientCanvas extends CustomPainter {
         ..shader = LinearGradient(
           begin: const Alignment(-.26, -1),
           end: const Alignment(.26, 1),
-          colors: palette.base,
+          colors: [
+            for (final color in palette.base)
+              Color.lerp(color, PastelStyle.paper, .35)!,
+          ],
           stops: const [0, .46, 1],
         ).createShader(rect),
     );
@@ -129,11 +135,24 @@ class GradientCanvas extends CustomPainter {
           ).createShader(Rect.fromCircle(center: point, radius: radius)),
       );
     }
+    PastelGrainPainter(
+      seed: 41,
+      strength: .13,
+      ink: palette.accent,
+      wax: true,
+      pixelRatio: pixelRatio,
+    ).paint(canvas, size);
+    PastelGrainPainter(
+      seed: 73,
+      strength: .32,
+      ink: PastelStyle.paper,
+      pixelRatio: pixelRatio,
+    ).paint(canvas, size);
   }
 
   @override
-  bool shouldRepaint(GradientCanvas oldDelegate) =>
-      palette != oldDelegate.palette;
+  bool shouldRepaint(PastelCanvasPainter oldDelegate) =>
+      palette != oldDelegate.palette || pixelRatio != oldDelegate.pixelRatio;
 }
 
 class PhoneSurface extends StatelessWidget {
@@ -143,41 +162,38 @@ class PhoneSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PaletteScope(
     palette: palette,
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF1C2A3C).withValues(alpha: .10),
-            blurRadius: 46,
-            spreadRadius: -18,
-            offset: const Offset(0, 18),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: CustomPaint(
-          painter: GradientCanvas(palette),
-          child: Material(
-            color: Colors.transparent,
-            child: DefaultTextStyle(
-              style: TextStyle(
-                fontFamily: 'Microsoft YaHei',
-                fontFamilyFallback: const [
-                  'PingFang SC',
-                  'Noto Sans SC',
-                  'sans-serif',
-                ],
-                color: palette.ink,
-                fontSize: 14,
-                height: 1.2,
+    child: Stack(
+      fit: StackFit.passthrough,
+      children: [
+        Positioned.fill(
+          child: RepaintBoundary(
+            child: CustomPaint(
+              isComplex: true,
+              painter: PastelCanvasPainter(
+                palette,
+                pixelRatio: View.of(context).devicePixelRatio,
               ),
-              child: child,
             ),
           ),
         ),
-      ),
+        Material(
+          color: Colors.transparent,
+          child: DefaultTextStyle(
+            style: TextStyle(
+              fontFamily: 'Microsoft YaHei',
+              fontFamilyFallback: const [
+                'PingFang SC',
+                'Noto Sans SC',
+                'sans-serif',
+              ],
+              color: palette.ink,
+              fontSize: 14,
+              height: 1.2,
+            ),
+            child: child,
+          ),
+        ),
+      ],
     ),
   );
 }
@@ -192,10 +208,10 @@ class LineIcon extends StatelessWidget {
     'assets/icons/$name.svg',
     width: size,
     height: size,
-    colorFilter: ColorFilter.mode(
-      color ?? IconTheme.of(context).color ?? context.palette.secondary,
-      BlendMode.srcIn,
-    ),
+    // Preserve the pastel pigments unless a control needs a foreground tint.
+    colorFilter: color == null
+        ? null
+        : ColorFilter.mode(color!, BlendMode.srcIn),
   );
 }
 
@@ -230,7 +246,7 @@ class ActionButton extends StatelessWidget {
       'primary' => p.accent,
       'tint' => p.tint,
       'danger' => danger.withValues(alpha: .10),
-      _ => Colors.white.withValues(alpha: .86),
+      _ => PastelStyle.paper,
     };
     return Semantics(
       button: true,
@@ -239,12 +255,14 @@ class ActionButton extends StatelessWidget {
         cursor: onTap == null
             ? SystemMouseCursors.basic
             : SystemMouseCursors.click,
-        child: Material(
+        child: PastelSurface(
           color: bg,
-          borderRadius: BorderRadius.circular(small ? 10 : 12),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(small ? 10 : 12),
+          finish: kind == 'soft' ? PastelFinish.paper : PastelFinish.wax,
+          radius: small ? 10 : 12,
+          seed: pastelSeed(label),
+          onTap: onTap,
+          child: Opacity(
+            opacity: onTap == null ? .5 : 1,
             child: Container(
               width: full ? double.infinity : null,
               padding: EdgeInsets.symmetric(
@@ -260,7 +278,7 @@ class ActionButton extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (icon != null) ...[
-                    LineIcon(icon!, size: 15, color: fg),
+                    LineIcon(icon!, size: 18, color: fg),
                     const SizedBox(width: 6),
                   ],
                   Flexible(
@@ -304,23 +322,14 @@ class IconSquare extends StatelessWidget {
     label: label ?? icon,
     child: Tooltip(
       message: label ?? icon,
-      child: Material(
-        color: Colors.white.withValues(alpha: .78),
-        borderRadius: BorderRadius.circular(10),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
-          child: SizedBox(
-            width: 32,
-            height: 32,
-            child: Center(
-              child: LineIcon(
-                icon,
-                size: icon == 'back' ? 18 : 16,
-                color: color ?? context.palette.secondary,
-              ),
-            ),
-          ),
+      child: PastelSurface(
+        radius: 10,
+        seed: pastelSeed(icon),
+        onTap: onTap,
+        child: SizedBox(
+          width: 32,
+          height: 32,
+          child: Center(child: LineIcon(icon, size: 20, color: color)),
         ),
       ),
     ),
@@ -368,22 +377,27 @@ class Panel extends StatelessWidget {
     this.padding = const EdgeInsets.symmetric(vertical: 15, horizontal: 17),
     this.color,
     this.radius = 14,
+    this.grain = PastelStyle.paperGrain,
+    this.seed = 17,
   });
   final Widget child;
   final VoidCallback? onTap;
   final EdgeInsetsGeometry padding;
   final Color? color;
-  final double radius;
+  final double radius, grain;
+  final int seed;
   @override
-  Widget build(BuildContext context) => Material(
-    color: color ?? Colors.white.withValues(alpha: .78),
-    textStyle: DefaultTextStyle.of(context).style,
-    borderRadius: BorderRadius.circular(radius),
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(radius),
-      child: Padding(padding: padding, child: child),
-    ),
+  Widget build(BuildContext context) => PastelSurface(
+    color: color == null
+        ? PastelStyle.paper
+        : Color.lerp(color, PastelStyle.paper, .08)!,
+    radius: radius,
+    grain: grain,
+    seed: seed,
+    onTap: onTap,
+    padding: padding,
+    borderColor: context.palette.accent.withValues(alpha: .07),
+    child: child,
   );
 }
 
@@ -401,30 +415,23 @@ class PillToggle extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     toggled: value,
     label: label,
-    child: MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => onChanged(!value),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          width: 40,
-          height: 22,
+    child: PastelSurface(
+      color: value ? context.palette.toggle : const Color(0x241E2B38),
+      finish: PastelFinish.wax,
+      radius: 99,
+      seed: 23,
+      onTap: () => onChanged(!value),
+      child: SizedBox(
+        width: 40,
+        height: 22,
+        child: Padding(
           padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            color: value ? context.palette.toggle : const Color(0x241E2B38),
-            borderRadius: BorderRadius.circular(99),
-          ),
           child: AnimatedAlign(
             duration: const Duration(milliseconds: 220),
             alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-            child: Container(
-              width: 16,
-              height: 16,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-              ),
+            child: const PastelSurface(
+              radius: 99,
+              child: SizedBox(width: 16, height: 16),
             ),
           ),
         ),
@@ -453,44 +460,48 @@ class MailField extends StatelessWidget {
   final TextInputType? keyboard;
   final Widget? prefix;
   @override
-  Widget build(BuildContext context) => TextField(
-    controller: controller,
-    onChanged: onChanged,
-    obscureText: password,
-    maxLines: lines,
-    keyboardType:
-        keyboard ?? (lines > 1 ? TextInputType.multiline : TextInputType.text),
-    cursorColor: context.palette.accent,
-    style: TextStyle(
-      fontSize: lines > 1 ? 15 : 14,
-      height: lines > 1 ? 1.85 : 1.45,
-      color: context.palette.ink,
-    ),
-    decoration: InputDecoration(
-      isDense: true,
-      hintText: hint,
-      hintStyle: TextStyle(color: context.palette.muted),
-      filled: !bare,
-      fillColor: Colors.white.withValues(alpha: .86),
-      contentPadding: bare
-          ? const EdgeInsets.symmetric(vertical: 2)
-          : const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      prefixIcon: prefix,
-      prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 20),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide.none,
+  Widget build(BuildContext context) {
+    final field = TextField(
+      controller: controller,
+      onChanged: onChanged,
+      obscureText: password,
+      maxLines: lines,
+      keyboardType:
+          keyboard ??
+          (lines > 1 ? TextInputType.multiline : TextInputType.text),
+      cursorColor: context.palette.accent,
+      style: TextStyle(
+        fontSize: lines > 1 ? 15 : 14,
+        height: lines > 1 ? 1.85 : 1.45,
+        color: context.palette.ink,
       ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide.none,
+      decoration: InputDecoration(
+        isDense: true,
+        hintText: hint,
+        hintStyle: TextStyle(color: context.palette.muted),
+        filled: false,
+        contentPadding: bare
+            ? const EdgeInsets.symmetric(vertical: 2)
+            : const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        prefixIcon: prefix,
+        prefixIconConstraints: const BoxConstraints(
+          minWidth: 36,
+          minHeight: 20,
+        ),
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
       ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide.none,
-      ),
-    ),
-  );
+    );
+    return bare
+        ? field
+        : PastelSurface(
+            radius: 12,
+            grain: .02,
+            borderColor: context.palette.accent.withValues(alpha: .16),
+            child: field,
+          );
+  }
 }
 
 Widget columnGap(List<Widget> children, [double gap = 10]) => Column(
@@ -502,6 +513,29 @@ Widget columnGap(List<Widget> children, [double gap = 10]) => Column(
     ],
   ],
 );
+
+class PastelHeading extends StatelessWidget {
+  const PastelHeading(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        text,
+        style: const TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+          height: 1.25,
+          letterSpacing: -.2,
+        ),
+      ),
+      const SizedBox(width: 10),
+      PastelStroke(color: context.palette.accent.withValues(alpha: .6)),
+    ],
+  );
+}
 
 class SectionLabel extends StatelessWidget {
   const SectionLabel(this.text, {super.key});
@@ -523,12 +557,11 @@ class Tag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = color ?? context.palette.accent;
-    return Container(
+    return PastelSurface(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: c.withValues(alpha: .11),
-        borderRadius: BorderRadius.circular(99),
-      ),
+      color: c.withValues(alpha: .11),
+      finish: PastelFinish.wax,
+      radius: 99,
       child: Text(
         text,
         style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: c),
@@ -583,24 +616,115 @@ class PageScroll extends StatelessWidget {
   );
 }
 
-class Frosted extends StatelessWidget {
-  const Frosted({
-    super.key,
-    required this.child,
-    this.radius = 18,
-    this.opacity = .82,
-  });
+class PaperSheet extends StatelessWidget {
+  const PaperSheet({super.key, required this.child, this.radius = 18});
   final Widget child;
-  final double radius, opacity;
+  final double radius;
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(radius),
-    child: BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-      child: ColoredBox(
-        color: Colors.white.withValues(alpha: opacity),
-        child: child,
-      ),
-    ),
+  Widget build(BuildContext context) => PastelSurface(
+    radius: radius,
+    seed: 61,
+    borderColor: context.palette.accent.withValues(alpha: .06),
+    child: child,
   );
+}
+
+class PastelDestination {
+  const PastelDestination(this.id, this.icon, this.label, {this.badge = false});
+  final String id, icon, label;
+  final bool badge;
+}
+
+/// Bottom navigation owns appearance and selection semantics, not app routing.
+class PastelNavigation extends StatelessWidget {
+  const PastelNavigation({
+    super.key,
+    required this.destinations,
+    required this.selected,
+    required this.onSelected,
+  });
+  final List<PastelDestination> destinations;
+  final String selected;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return PaperSheet(
+      child: SizedBox(
+        height: 54,
+        child: Padding(
+          padding: const EdgeInsets.all(5),
+          child: Row(
+            children: [
+              for (final item in destinations)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: Semantics(
+                      button: true,
+                      selected: item.id == selected,
+                      child: PastelSurface(
+                        color: item.id == selected
+                            ? p.tint
+                            : Colors.transparent,
+                        finish: PastelFinish.wax,
+                        grain: item.id == selected ? .18 : 0,
+                        radius: 13,
+                        seed: pastelSeed(item.id),
+                        onTap: () => onSelected(item.id),
+                        child: Stack(
+                          children: [
+                            Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  LineIcon(
+                                    item.icon,
+                                    size: 24,
+                                    color: item.id == selected ? null : p.muted,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    item.label,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      height: 1.1,
+                                      fontWeight: FontWeight.w500,
+                                      color: item.id == selected
+                                          ? p.accent
+                                          : p.secondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (item.badge)
+                              Positioned.fill(
+                                child: Align(
+                                  alignment: const Alignment(.26, -.72),
+                                  child: Semantics(
+                                    label: '有待处理的草稿',
+                                    child: const DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: danger,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: SizedBox(width: 6, height: 6),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -1,7 +1,7 @@
 part of 'mail_app.dart';
 
 extension _MailScreens on _MailAppState {
-  Widget inboxHeader(BuildContext context, {MailPalette? preview}) => Padding(
+  Widget inboxHeader(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(18, 20, 18, 14),
     child: Row(
       children: [
@@ -9,26 +9,16 @@ extension _MailScreens on _MailAppState {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                '信箱',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  height: 1.25,
-                  letterSpacing: -.2,
-                ),
-              ),
+              const PastelHeading('信箱'),
               const SizedBox(height: 3),
               Row(
                 children: [
-                  if (syncing && preview == null) ...[
+                  if (syncing) ...[
                     dot(context.palette.accent, 6),
                     const SizedBox(width: 5),
                   ],
                   Text(
-                    syncing && preview == null
-                        ? '正在同步…'
-                        : c.sync['lastText'] as String,
+                    syncing ? '正在同步…' : c.sync['lastText'] as String,
                     style: TextStyle(
                       fontSize: 11.5,
                       color: context.palette.muted,
@@ -39,11 +29,7 @@ extension _MailScreens on _MailAppState {
             ],
           ),
         ),
-        IconSquare(
-          'refresh',
-          onTap: () => preview != null ? enter(preview) : triggerSync(),
-          label: '刷新同步',
-        ),
+        IconSquare('refresh', onTap: triggerSync, label: '刷新同步'),
         const SizedBox(width: 8),
         SizedBox(
           height: 32,
@@ -52,9 +38,7 @@ extension _MailScreens on _MailAppState {
             icon: 'pen',
             kind: 'primary',
             small: true,
-            onTap: () => preview != null
-                ? enter(preview, target: 'compose')
-                : go('compose'),
+            onTap: () => go('compose'),
           ),
         ),
       ],
@@ -62,6 +46,7 @@ extension _MailScreens on _MailAppState {
   );
 
   Widget letterCard(BuildContext context, Json l, VoidCallback onTap) => Panel(
+    seed: pastelSeed(l['id'] as String),
     onTap: onTap,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -200,19 +185,12 @@ extension _MailScreens on _MailAppState {
     padding: const EdgeInsets.fromLTRB(26, 76, 26, 32),
     child: Column(
       children: [
-        Container(
-          width: 52,
-          height: 52,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: .78),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Center(
-            child: LineIcon(
-              'inboxEmpty',
-              size: 24,
-              color: context.palette.accent,
-            ),
+        const PastelSurface(
+          radius: 16,
+          child: SizedBox(
+            width: 52,
+            height: 52,
+            child: Center(child: LineIcon('inboxEmpty', size: 32)),
           ),
         ),
         const SizedBox(height: 16),
@@ -275,7 +253,7 @@ extension _MailScreens on _MailAppState {
                 children: [
                   IconSquare(
                     l['starred'] == true ? 'starFill' : 'star',
-                    color: l['starred'] == true ? p.accent : p.secondary,
+                    color: l['starred'] == true ? null : p.secondary,
                     label: '星标收藏',
                     onTap: () {
                       l['starred'] = l['starred'] != true;
@@ -304,7 +282,7 @@ extension _MailScreens on _MailAppState {
               noTab: true,
               child: raw
                   ? Panel(
-                      color: Colors.white.withValues(alpha: .92),
+                      grain: .015,
                       child: HtmlWidget(
                         l['rawHtml'] as String,
                         textStyle: const TextStyle(
@@ -318,7 +296,7 @@ extension _MailScreens on _MailAppState {
                   : Panel(
                       radius: 16,
                       padding: const EdgeInsets.fromLTRB(18, 20, 18, 22),
-                      color: Colors.white.withValues(alpha: .86),
+                      grain: .015,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -500,14 +478,7 @@ extension _MailScreens on _MailAppState {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      '笔友',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
-                        height: 1.25,
-                      ),
-                    ),
+                    const PastelHeading('笔友'),
                     const SizedBox(height: 3),
                     Text(
                       '仅接收下列白名单来信',
@@ -626,10 +597,7 @@ extension _MailScreens on _MailAppState {
           padding: EdgeInsets.fromLTRB(18, 20, 18, 14),
           child: Align(
             alignment: Alignment.centerLeft,
-            child: Text(
-              '我的',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-            ),
+            child: PastelHeading('我的'),
           ),
         ),
         PageScroll(
@@ -690,39 +658,36 @@ extension _MailScreens on _MailAppState {
                       for (var i = 0; i < palettes.length; i++) ...[
                         if (i > 0) const SizedBox(width: 8),
                         Expanded(
-                          child: InkWell(
+                          child: PastelSurface(
                             onTap: () => setTheme(palettes[i]),
-                            borderRadius: BorderRadius.circular(10),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 7,
-                              ),
-                              decoration: BoxDecoration(
-                                color: p.id == palettes[i].id
-                                    ? p.tint
-                                    : const Color(0x0A1E2B38),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  dot(palettes[i].dot, 9),
-                                  const SizedBox(width: 4),
-                                  Flexible(
-                                    child: Text(
-                                      palettes[i].name,
-                                      maxLines: 1,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: p.id == palettes[i].id
-                                            ? p.accent
-                                            : p.ink,
-                                      ),
+                            radius: 10,
+                            finish: PastelFinish.wax,
+                            seed: 53 + i,
+                            color: p.id == palettes[i].id
+                                ? p.tint
+                                : const Color(0x0A1E2B38),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 7,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                dot(palettes[i].dot, 9),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    palettes[i].name,
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: p.id == palettes[i].id
+                                          ? p.accent
+                                          : p.ink,
                                     ),
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -1083,15 +1048,6 @@ extension _MailScreens on _MailAppState {
                 },
               ),
             ],
-            if (!kIsWeb)
-              TextAction(
-                '查看三色对比与演示状态',
-                color: p.accent,
-                onTap: () {
-                  c.state['viewMode'] = 'compare';
-                  c.changed();
-                },
-              ),
           ],
         ),
       ),

@@ -1,0 +1,53 @@
+[
+  {
+    "slug": "plus",
+    "color": "pine",
+    "shapes": [
+      {"width": 4.1, "pts": [[24, 9], [24, 39]]},
+      {"width": 4.1, "pts": [[9, 24], [39, 24]]}
+    ]
+  },
+  {
+    "slug": "close",
+    "color": "charcoal",
+    "shapes": [
+      {"width": 4, "pts": [[11, 11], [37, 37]]},
+      {"width": 4, "pts": [[37, 11], [11, 37]]}
+    ]
+  },
+  {
+    "slug": "reply",
+    "color": "cobalt",
+    "shapes": [
+      {"width": 4, "pts": {"type": "cubic", "controls": [[39, 37], [40, 21], [25, 17], [10, 20]]}},
+      {"width": 4, "pts": [[20, 10], [9, 20], [20, 29]]}
+    ]
+  },
+  {
+    "slug": "refresh",
+    "color": "cobalt",
+    "shapes": [
+      {"width": 3.8, "pts": {"type": "arc", "cx": 24, "cy": 24, "r": 15, "start": -155, "end": -25}},
+      {"width": 3.8, "pts": [[31, 18], [39, 20], [40, 12]]},
+      {"width": 3.8, "pts": {"type": "arc", "cx": 24, "cy": 24, "r": 15, "start": 25, "end": 155}},
+      {"width": 3.8, "pts": [[8, 36], [9, 28], [17, 30]]}
+    ]
+  },
+  {
+    "slug": "file",
+    "color": "charcoal",
+    "shapes": [
+      {"width": 3.8, "closed": true, "pores": 5, "pts": [[12, 8], [29, 8], [37, 16], [37, 40], [12, 40]]},
+      {"width": 2.4, "roughness": 0.38, "wobble": 0.12, "pts": [[19, 23], [30, 23]]},
+      {"width": 2.4, "roughness": 0.38, "wobble": 0.12, "pts": [[19, 31], [28, 31]]}
+    ]
+  },
+  {
+    "slug": "inboxEmpty",
+    "color": "cobalt",
+    "shapes": [
+      {"width": 3.8, "closed": true, "pores": 5, "pts": [[14, 12], [34, 12], [41, 28], [41, 38], [7, 38], [7, 28]]},
+      {"width": 2.6, "roughness": 0.42, "wobble": 0.14, "pts": [[8, 28], [17, 28], [20, 33], [28, 33], [31, 28], [40, 28]]}
+    ]
+  }
+]

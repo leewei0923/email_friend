@@ -484,7 +484,7 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
             Panel(
               radius: 16,
               padding: const EdgeInsets.fromLTRB(18, 20, 18, 22),
-              color: Colors.white.withValues(alpha: .86),
+              grain: .015,
               child: MailField(
                 controller: body,
                 hint: '写点什么…',

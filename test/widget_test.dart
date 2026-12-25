@@ -6,10 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'support/memory_store.dart';
 
-Future<MailController> boot(WidgetTester tester, {bool compare = false}) async {
+Future<MailController> boot(
+  WidgetTester tester, {
+  bool legacyCompare = false,
+}) async {
   final c = MailController(MemoryStore());
   await c.initialize(seedJson: File('assets/seed.json').readAsStringSync());
-  c.state['viewMode'] = compare ? 'compare' : 'full';
+  if (legacyCompare) c.state['viewMode'] = 'compare';
   await tester.pumpWidget(MyApp(controller: c));
   await tester.pumpAndSettle();
   return c;
@@ -17,19 +20,18 @@ Future<MailController> boot(WidgetTester tester, {bool compare = false}) async {
 
 void main() {
   testWidgets(
-    'three palettes match the reference comparison layout',
+    'launch shows one inbox even with a stored comparison preference',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1280, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      await boot(tester, compare: true);
-      expect(find.text('信箱'), findsNWidgets(6));
-      expect(find.text('A · 晴光蓝青'), findsOneWidget);
-      expect(find.text('B · 晨露杏桃'), findsOneWidget);
-      expect(find.text('C · 青提薄雾'), findsOneWidget);
-      expect(tester.getRect(find.byType(PhoneSurface).first).left, 125);
-      await tester.tap(find.text('B · 晨露杏桃'));
-      await tester.pumpAndSettle();
+      await boot(tester, legacyCompare: true);
+      expect(find.byType(PhoneSurface), findsOneWidget);
       expect(find.text('陈默'), findsOneWidget);
+      expect(find.text('三色对比'), findsNothing);
+      expect(find.text('完整体验'), findsNothing);
+      expect(find.text('演示状态 ▾'), findsNothing);
+      expect(find.text('A · 晴光蓝青'), findsNothing);
+      expect(tester.getSize(find.byType(PhoneSurface)), const Size(520, 900));
       expect(tester.takeException(), isNull);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
@@ -118,33 +120,41 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
   testWidgets(
-    'all nine pages fit a narrow viewport',
+    'all nine pages are reached through app navigation at narrow width',
     (tester) async {
-      await tester.binding.setSurfaceSize(const Size(360, 1000));
+      await tester.binding.setSurfaceSize(const Size(360, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await boot(tester);
-      for (final page in [
-        '1. 绑定',
-        '2. 信箱',
-        '3. 阅读',
-        '4. 写信',
-        '5. 草稿',
-        '6. 笔友',
-        '7. 编辑',
-        '8. 我的',
-        '9. 设置',
-      ]) {
-        final toggle = find.text('演示状态 ▾');
-        await tester.ensureVisible(toggle);
-        await tester.tap(toggle);
+      expect(tester.getSize(find.byType(PhoneSurface)), const Size(360, 800));
+      Future<void> tapText(String label) async {
+        final target = find.text(label);
+        await tester.ensureVisible(target);
+        await tester.tap(target);
         await tester.pumpAndSettle();
-        final button = find.text(page);
-        await tester.ensureVisible(button);
-        await tester.tap(button);
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull, reason: page);
+        expect(tester.takeException(), isNull, reason: label);
       }
+
+      Future<void> back() async {
+        await tester.tap(find.bySemanticsLabel('返回').first);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+
+      await tapText('陈默');
+      await back();
+      await tapText('写信');
+      await back();
+      await tapText('笔友');
+      await tapText('添加');
+      await back();
+      await tapText('我的');
+      await tapText('草稿箱');
+      await back();
+      await tapText('邮箱账号与同步设置');
       expect(find.byType(PillToggle), findsOneWidget);
+      await back();
+      await tapText('重新绑定 / 切换账号');
+      expect(find.text('绑定邮箱'), findsOneWidget);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
