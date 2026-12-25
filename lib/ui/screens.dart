@@ -239,7 +239,7 @@ extension _MailScreens on _MailAppState {
     final l = c.letters.where((x) => x['id'] == currentLetter).firstOrNull;
     if (l == null) {
       return Column(
-        children: [SubHeader(title: '信件不存在', onBack: () => go('inbox'))],
+        children: [SubHeader(title: '信件不存在', onBack: () => go(readReturnPage))],
       );
     }
     return Stack(
@@ -247,7 +247,7 @@ extension _MailScreens on _MailAppState {
         Column(
           children: [
             SubHeader(
-              onBack: () => go('inbox'),
+              onBack: () => go(readReturnPage),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -458,6 +458,214 @@ extension _MailScreens on _MailAppState {
     }
   }
 
+  Widget penpalDetail(BuildContext context) {
+    final pal = c.penpals
+        .where((pal) => pal['id'] == currentPenpal)
+        .firstOrNull;
+    if (pal == null) {
+      return Column(
+        children: [SubHeader(title: '笔友不存在', onBack: () => go('penpals'))],
+      );
+    }
+    final emails = (pal['emails'] as List).cast<String>();
+    final addresses = emails.map((email) => email.trim().toLowerCase()).toSet();
+    final history =
+        c.letters
+            .where(
+              (letter) => addresses.contains(
+                (letter['fromEmail'] as String).trim().toLowerCase(),
+              ),
+            )
+            .toList()
+          ..sort(
+            (a, b) =>
+                (b['fullTime'] as String).compareTo(a['fullTime'] as String),
+          );
+    final unread = history.where((letter) => letter['unread'] == true).length;
+    return Column(
+      children: [
+        SubHeader(
+          title: '笔友详情',
+          onBack: () => go('penpals'),
+          trailing: IconSquare(
+            'pen',
+            label: '编辑笔友',
+            onTap: () => go('penpal-edit', id: pal['id'] as String),
+          ),
+        ),
+        PageScroll(
+          noTab: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Panel(
+                seed: pastelSeed(pal['id'] as String),
+                radius: 16,
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            pal['name'] as String,
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w600,
+                              height: 1.3,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Tag(
+                          pal['paused'] == true ? '已暂缓接收' : '接收中',
+                          color: pal['paused'] == true ? p.secondary : p.accent,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    for (final email in emails)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 5),
+                        child: Text(
+                          email,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: p.secondary,
+                            height: 1.5,
+                          ),
+                        ),
+                      ),
+                    if ((pal['keyword'] as String).isNotEmpty) ...[
+                      const SizedBox(height: 5),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Tag('暗号：${pal['keyword']}'),
+                      ),
+                    ],
+                    if (pal['paused'] == true) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        '已暂缓新信，历史来信仍保留在这里。',
+                        style: TextStyle(fontSize: 12, color: p.muted),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    ActionButton(
+                      '写一封信',
+                      icon: 'pen',
+                      kind: 'primary',
+                      full: true,
+                      onTap: () => go(
+                        'compose',
+                        draft: {
+                          'id': null,
+                          'toEmail': emails.first,
+                          'toName': pal['name'],
+                          'subject': '',
+                          'body': '',
+                          'attachments': <Json>[],
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              const PastelHeading('历史来信'),
+              const SizedBox(height: 6),
+              Text(
+                '共 ${history.length} 封${unread > 0 ? ' · $unread 封未读' : ''} · 最近来信在前',
+                style: TextStyle(fontSize: 12, color: p.muted),
+              ),
+              const SizedBox(height: 12),
+              if (history.isEmpty)
+                Panel(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 30,
+                  ),
+                  child: Column(
+                    children: [
+                      const LineIcon('inboxEmpty', size: 32),
+                      const SizedBox(height: 12),
+                      const Text('还没有历史来信'),
+                      const SizedBox(height: 8),
+                      Text(
+                        '这位笔友的本地来信会保留在这里，\n也可以先写一封信，开启你们的交流。',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: p.secondary,
+                          height: 1.7,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                columnGap([
+                  for (final letter in history)
+                    Panel(
+                      seed: pastelSeed(letter['id'] as String),
+                      onTap: () => go('read', id: letter['id'] as String),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  letter['fullTime'] as String,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: p.muted,
+                                  ),
+                                ),
+                              ),
+                              if (letter['starred'] == true) ...[
+                                const LineIcon('starFill', size: 14),
+                                const SizedBox(width: 8),
+                              ],
+                              if (letter['unread'] == true) const Tag('未读'),
+                            ],
+                          ),
+                          const SizedBox(height: 9),
+                          Text(
+                            (letter['subject'] as String).isEmpty
+                                ? '无主题'
+                                : letter['subject'] as String,
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: letter['unread'] == true
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                              height: 1.5,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            letter['preview'] as String,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: p.secondary,
+                              height: 1.6,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ]),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget penpals(BuildContext context) {
     final q = search.toLowerCase();
     final list = c.penpals
@@ -522,7 +730,8 @@ extension _MailScreens on _MailAppState {
                 list
                     .map(
                       (pal) => Panel(
-                        onTap: () => go('penpal-edit', id: pal['id'] as String),
+                        onTap: () =>
+                            go('penpal-detail', id: pal['id'] as String),
                         child: Row(
                           children: [
                             Expanded(
@@ -576,6 +785,8 @@ extension _MailScreens on _MailAppState {
                                 toast(v ? '已暂缓新信，保留历史记录' : '已恢复接收');
                               },
                             ),
+                            const SizedBox(width: 10),
+                            LineIcon('chev', size: 14, color: p.muted),
                           ],
                         ),
                       ),

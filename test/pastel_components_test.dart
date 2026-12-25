@@ -1,7 +1,11 @@
+import 'dart:ui' show Tristate;
+
 import 'package:email_friend/ui/design.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/navigation.dart';
 
 void main() {
   testWidgets(
@@ -49,6 +53,14 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(PastelNavigation),
+          matching: find.byType(Text),
+        ),
+        findsNothing,
+        reason: 'Navigation labels are accessible names, not visible captions',
+      );
       await tester.tap(find.byType(TextField));
       await tester.enterText(find.byType(TextField), '纸上见');
       await tester.tap(find.text('打开信件'));
@@ -68,9 +80,13 @@ void main() {
       await tester.tap(find.byType(PillToggle));
       await tester.pumpAndSettle();
       expect(enabled, isTrue);
-      await tester.tap(find.text('笔友'));
+      await tester.tap(navigationTab('笔友'));
       await tester.pumpAndSettle();
       expect(selected, 'penpals');
+      expect(
+        tester.getSemantics(navigationTab('笔友')).flagsCollection.isSelected,
+        Tristate.isTrue,
+      );
       expect(controller.text, '纸上见', reason: 'Repainting must preserve input');
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

@@ -9,6 +9,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../test/support/memory_store.dart';
+import '../test/support/navigation.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -60,7 +61,7 @@ void main() {
       await capture('compose');
       await tester.tap(find.bySemanticsLabel('返回').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('我的'));
+      await tester.tap(navigationTab('我的'));
       await tester.pumpAndSettle();
       await capture('profile');
       await tester.pumpWidget(const SizedBox());

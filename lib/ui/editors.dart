@@ -410,25 +410,33 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
               ),
             Panel(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: MailField(
-                      controller: to,
-                      hint: '收件人邮箱',
-                      bare: true,
-                      keyboard: TextInputType.emailAddress,
-                      onChanged: (v) {
-                        toName = '';
-                        edited(v);
-                      },
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '收件人',
+                          style: TextStyle(fontSize: 12, color: p.secondary),
+                        ),
+                      ),
+                      TextAction(
+                        '选笔友',
+                        size: 12,
+                        color: p.accent,
+                        onTap: pickPenpal,
+                      ),
+                    ],
                   ),
-                  TextAction(
-                    '选笔友',
-                    size: 12,
-                    color: p.accent,
-                    onTap: pickPenpal,
+                  const SizedBox(height: 6),
+                  EmailAddressField(
+                    controller: to,
+                    label: '收件人',
+                    onChanged: (v) {
+                      toName = '';
+                      edited(v);
+                    },
                   ),
                 ],
               ),
@@ -663,10 +671,10 @@ class _PenpalEditPageState extends State<PenpalEditPage> {
                 Row(
                   children: [
                     Expanded(
-                      child: MailField(
+                      child: EmailAddressField(
+                        key: ObjectKey(emails[i]),
                         controller: emails[i],
-                        hint: 'name@example.com',
-                        keyboard: TextInputType.emailAddress,
+                        label: i == 0 ? '主邮箱' : '备用邮箱 $i',
                       ),
                     ),
                     if (i > 0) ...[
@@ -762,6 +770,7 @@ class _PenpalEditPageState extends State<PenpalEditPage> {
 const providers = [
   {
     'id': 'qq',
+    'domain': 'qq.com',
     'name': 'QQ 邮箱',
     'sub': '16位授权码',
     'imap': 'imap.qq.com',
@@ -776,6 +785,7 @@ const providers = [
   },
   {
     'id': '163',
+    'domain': '163.com',
     'name': '163 邮箱',
     'sub': '授权密码',
     'imap': 'imap.163.com',
@@ -789,6 +799,7 @@ const providers = [
   },
   {
     'id': 'gmail',
+    'domain': 'gmail.com',
     'name': 'Gmail',
     'sub': 'OAuth / 应用密码',
     'imap': 'imap.gmail.com',
@@ -798,6 +809,7 @@ const providers = [
   },
   {
     'id': 'outlook',
+    'domain': 'outlook.com',
     'name': 'Outlook',
     'sub': 'OAuth / IMAP',
     'imap': 'outlook.office365.com',
@@ -807,6 +819,7 @@ const providers = [
   },
   {
     'id': 'icloud',
+    'domain': 'icloud.com',
     'name': 'iCloud',
     'sub': '专用密码',
     'imap': 'imap.mail.me.com',
@@ -868,11 +881,19 @@ class _BindPageState extends State<BindPage> {
   void select(int i) {
     setState(() {
       selected = i;
+      final username = email.text.split('@').first;
+      email.text = '$username@${providers[i]['domain']}';
       imap.text = providers[i]['imap'] as String;
       smtp.text = providers[i]['smtp'] as String;
       imapPort.text = '993';
       smtpPort.text = providers[i]['port'] as String;
     });
+  }
+
+  void emailEdited(String address) {
+    final domain = address.split('@').last.toLowerCase();
+    final provider = providers.indexWhere((p) => p['domain'] == domain);
+    if (provider >= 0 && provider != selected) select(provider);
   }
 
   void guide() {
@@ -1024,10 +1045,10 @@ class _BindPageState extends State<BindPage> {
               ),
               const SectionLabel('账号与授权码'),
               columnGap([
-                MailField(
+                EmailAddressField(
                   controller: email,
-                  hint: '邮箱地址',
-                  keyboard: TextInputType.emailAddress,
+                  label: '绑定邮箱',
+                  onChanged: emailEdited,
                 ),
                 MailField(
                   controller: password,

@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../test/support/memory_store.dart';
+import '../test/support/navigation.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -27,7 +28,7 @@ void main() {
 
   for (final palette in palettes) {
     testWidgets(
-      'render nine pastel pages in ${palette.id}',
+      'render ten pastel pages in ${palette.id}',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(390, 844));
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -64,7 +65,9 @@ void main() {
         }
 
         Future<void> tap(String label) async {
-          final target = find.text(label);
+          final target = ['信箱', '笔友', '我的'].contains(label)
+              ? navigationTab(label)
+              : find.text(label);
           await tester.ensureVisible(target);
           await tester.tap(target);
           await tester.pumpAndSettle();
@@ -87,6 +90,13 @@ void main() {
         await back();
         await tap('笔友');
         await capture('penpals');
+        await tap('陈默');
+        await capture('penpal-detail');
+        await tester.tap(find.bySemanticsLabel('编辑笔友'));
+        await tester.pumpAndSettle();
+        await capture('penpal-edit-existing');
+        await back();
+        await back();
         await tap('添加');
         await capture('penpal-edit');
         await back();

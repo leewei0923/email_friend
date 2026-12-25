@@ -440,6 +440,189 @@ class PillToggle extends StatelessWidget {
   );
 }
 
+/// Edits two address parts while keeping the form's full-address controller.
+class EmailAddressField extends StatefulWidget {
+  const EmailAddressField({
+    super.key,
+    required this.controller,
+    this.onChanged,
+    this.label = '邮箱',
+  });
+
+  final TextEditingController controller;
+  final ValueChanged<String>? onChanged;
+  final String label;
+
+  @override
+  State<EmailAddressField> createState() => _EmailAddressFieldState();
+}
+
+class _EmailAddressFieldState extends State<EmailAddressField> {
+  static const domains = [
+    'qq.com',
+    '163.com',
+    '126.com',
+    'gmail.com',
+    'outlook.com',
+    'hotmail.com',
+    'icloud.com',
+  ];
+  final username = TextEditingController();
+  final domain = TextEditingController();
+  final domainFocus = FocusNode();
+  bool updating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    readAddress();
+    widget.controller.addListener(readAddress);
+  }
+
+  @override
+  void didUpdateWidget(EmailAddressField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(readAddress);
+      widget.controller.addListener(readAddress);
+      readAddress();
+    }
+  }
+
+  void setText(TextEditingController controller, String text) {
+    if (controller.text == text) return;
+    controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+
+  void splitAddress(String address) {
+    final separator = address.indexOf('@');
+    setText(
+      username,
+      separator < 0 ? address : address.substring(0, separator),
+    );
+    setText(domain, separator < 0 ? '' : address.substring(separator + 1));
+  }
+
+  void readAddress() {
+    if (!updating) splitAddress(widget.controller.text);
+  }
+
+  void edited(String value) {
+    // Full addresses pasted or autofilled into either part remain supported.
+    if (value.contains('@')) splitAddress(value.trim());
+    final local = username.text.trim();
+    final host = domain.text.trim();
+    final address = host.isEmpty ? local : '$local@$host';
+    updating = true;
+    try {
+      setText(widget.controller, address);
+    } finally {
+      updating = false;
+    }
+    widget.onChanged?.call(address);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(readAddress);
+    username.dispose();
+    domain.dispose();
+    domainFocus.dispose();
+    super.dispose();
+  }
+
+  Widget part(
+    BuildContext context,
+    TextEditingController controller,
+    String hint, {
+    bool isDomain = false,
+  }) => Semantics(
+    label: '${widget.label}$hint',
+    child: PastelSurface(
+      radius: 12,
+      grain: .02,
+      borderColor: context.palette.accent.withValues(alpha: .16),
+      child: TextField(
+        controller: controller,
+        focusNode: isDomain ? domainFocus : null,
+        onChanged: edited,
+        autocorrect: false,
+        enableSuggestions: false,
+        keyboardType: TextInputType.emailAddress,
+        textInputAction: isDomain ? TextInputAction.done : TextInputAction.next,
+        onSubmitted: (_) => isDomain
+            ? FocusScope.of(context).unfocus()
+            : domainFocus.requestFocus(),
+        cursorColor: context.palette.accent,
+        style: TextStyle(
+          fontSize: 14,
+          height: 1.45,
+          color: context.palette.ink,
+        ),
+        decoration: InputDecoration(
+          constraints: const BoxConstraints(minHeight: 44),
+          isDense: true,
+          hintText: hint,
+          hintStyle: TextStyle(color: context.palette.muted),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 11,
+          ),
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          suffixIconConstraints: const BoxConstraints(
+            minWidth: 30,
+            maxWidth: 30,
+            minHeight: 42,
+            maxHeight: 42,
+          ),
+          suffixIcon: isDomain
+              ? PopupMenuButton<String>(
+                  tooltip: '选择常用邮箱域名',
+                  padding: EdgeInsets.zero,
+                  icon: RotatedBox(
+                    quarterTurns: 1,
+                    child: LineIcon(
+                      'chev',
+                      size: 14,
+                      color: context.palette.muted,
+                    ),
+                  ),
+                  onSelected: (value) {
+                    setText(domain, value);
+                    edited(value);
+                  },
+                  itemBuilder: (_) => [
+                    for (final value in domains)
+                      PopupMenuItem(value: value, child: Text(value)),
+                  ],
+                )
+              : null,
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(flex: 5, child: part(context, username, '用户名')),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 7),
+        child: Text(
+          '@',
+          style: TextStyle(fontSize: 15, color: context.palette.secondary),
+        ),
+      ),
+      Expanded(flex: 6, child: part(context, domain, '域名', isDomain: true)),
+    ],
+  );
+}
+
 class MailField extends StatelessWidget {
   const MailField({
     super.key,
@@ -650,81 +833,241 @@ class PastelNavigation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return PaperSheet(
-      child: SizedBox(
-        height: 54,
-        child: Padding(
-          padding: const EdgeInsets.all(5),
-          child: Row(
-            children: [
-              for (final item in destinations)
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: Semantics(
-                      button: true,
-                      selected: item.id == selected,
-                      child: PastelSurface(
-                        color: item.id == selected
-                            ? p.tint
-                            : Colors.transparent,
-                        finish: PastelFinish.wax,
-                        grain: item.id == selected ? .18 : 0,
-                        radius: 13,
-                        seed: pastelSeed(item.id),
-                        onTap: () => onSelected(item.id),
-                        child: Stack(
-                          children: [
-                            Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  LineIcon(
-                                    item.icon,
-                                    size: 24,
-                                    color: item.id == selected ? null : p.muted,
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    item.label,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      height: 1.1,
-                                      fontWeight: FontWeight.w500,
-                                      color: item.id == selected
-                                          ? p.accent
-                                          : p.secondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (item.badge)
-                              Positioned.fill(
-                                child: Align(
-                                  alignment: const Alignment(.26, -.72),
-                                  child: Semantics(
-                                    label: '有待处理的草稿',
-                                    child: const DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        color: danger,
-                                        shape: BoxShape.circle,
+    return SizedBox(
+      height: 64,
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Row(
+          children: [
+            for (final item in destinations)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Semantics(
+                    label: item.label,
+                    value: item.badge ? '有待处理的草稿' : null,
+                    button: true,
+                    selected: item.id == selected,
+                    child: Tooltip(
+                      message: item.label,
+                      excludeFromSemantics: true,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        borderRadius: BorderRadius.circular(13),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(13),
+                          overlayColor: const WidgetStatePropertyAll(
+                            Colors.transparent,
+                          ),
+                          onTap: () => onSelected(item.id),
+                          child: ExcludeSemantics(
+                            child: Stack(
+                              children: [
+                                Center(
+                                  child: SizedBox(
+                                    width: 68,
+                                    height: 52,
+                                    child: _NavigationSelection(
+                                      selected: item.id == selected,
+                                      color: p.accent,
+                                      variant: destinations.indexOf(item) % 3,
+                                      child: LineIcon(
+                                        item.icon,
+                                        size: 24,
+                                        color: item.id == selected
+                                            ? p.accent
+                                            : p.muted,
                                       ),
-                                      child: SizedBox(width: 6, height: 6),
                                     ),
                                   ),
                                 ),
-                              ),
-                          ],
+                                if (item.badge)
+                                  Positioned.fill(
+                                    child: Align(
+                                      alignment: Alignment.topRight,
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(
+                                          top: 10,
+                                          right: 20,
+                                        ),
+                                        child: const DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            color: danger,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: SizedBox(width: 6, height: 6),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );
   }
+}
+
+/// Variant A's overlapping start/end stroke, centered on the icon alone.
+class _NavigationSelection extends StatefulWidget {
+  const _NavigationSelection({
+    required this.selected,
+    required this.color,
+    required this.variant,
+    required this.child,
+  });
+
+  final bool selected;
+  final Color color;
+  final int variant;
+  final Widget child;
+
+  @override
+  State<_NavigationSelection> createState() => _NavigationSelectionState();
+}
+
+class _NavigationSelectionState extends State<_NavigationSelection>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 680),
+      reverseDuration: const Duration(milliseconds: 220),
+    );
+  }
+
+  void _animateSelection() {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+      _controller.value = widget.selected ? 1 : 0;
+    } else if (widget.selected) {
+      _controller.forward();
+    } else {
+      _controller.reverse();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _animateSelection();
+  }
+
+  @override
+  void didUpdateWidget(_NavigationSelection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected != widget.selected) _animateSelection();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    alignment: Alignment.center,
+    children: [
+      Positioned.fill(
+        child: RepaintBoundary(
+          child: CustomPaint(
+            painter: _NavigationRingPainter(
+              widget.color,
+              widget.variant,
+              _controller,
+            ),
+          ),
+        ),
+      ),
+      AnimatedBuilder(
+        animation: _controller,
+        child: widget.child,
+        builder: (context, child) {
+          final lift = widget.selected
+              ? math.sin(math.pi * _controller.value)
+              : 0.0;
+          return Transform.translate(
+            offset: Offset(0, -2.5 * lift),
+            child: Transform.scale(scale: 1 + .12 * lift, child: child),
+          );
+        },
+      ),
+    ],
+  );
+}
+
+class _NavigationRingPainter extends CustomPainter {
+  _NavigationRingPainter(this.color, this.variant, this.progress)
+    : super(repaint: progress);
+
+  final Color color;
+  final int variant;
+  final Animation<double> progress;
+
+  // Original 76 × 58 paths supplied in the Variant A prototype.
+  static final _paths = [
+    Path()
+      ..moveTo(18, 9)
+      ..cubicTo(38, 3, 69, 9, 69, 29)
+      ..cubicTo(69, 48, 42, 54, 17, 48)
+      ..cubicTo(4, 44, 5, 18, 22, 9.5)
+      ..cubicTo(29, 6.5, 36, 6, 44, 6.5),
+    Path()
+      ..moveTo(20, 8)
+      ..cubicTo(42, 4, 68, 12, 68, 29)
+      ..cubicTo(68, 47, 40, 53, 18, 47)
+      ..cubicTo(5, 43, 6, 16, 24, 9)
+      ..cubicTo(31, 6, 39, 5.5, 45, 6.5),
+    Path()
+      ..moveTo(17, 10)
+      ..cubicTo(37, 3, 67, 10, 69, 29)
+      ..cubicTo(70, 48, 41, 54, 16, 47)
+      ..cubicTo(4, 42, 6, 17, 23, 8.5)
+      ..cubicTo(30, 5.5, 38, 6, 43, 7),
+  ];
+  static final _metrics = [
+    for (final path in _paths) path.computeMetrics().first,
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (progress.value == 0) return;
+    final drawn = const Cubic(.22, 1, .36, 1).transform(progress.value);
+    final path = drawn == 1
+        ? _paths[variant]
+        : _metrics[variant].extractPath(0, _metrics[variant].length * drawn);
+    canvas.save();
+    canvas.scale(size.width / 76, size.height / 58);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color.withValues(
+          alpha: .88 * (progress.value * 4).clamp(0, 1),
+        )
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.1
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_NavigationRingPainter oldDelegate) =>
+      color != oldDelegate.color ||
+      variant != oldDelegate.variant ||
+      progress != oldDelegate.progress;
 }
