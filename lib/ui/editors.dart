@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/controller.dart';
 import '../data/storage.dart';
 import 'design.dart';
+import 'compose_history_preview.dart';
 import 'paper_plane_send_transition.dart';
 
 typedef DrawerOpener = void Function(String title, WidgetBuilder builder);
@@ -46,6 +47,7 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
   String? id, error;
   String toName = '', tip = '输入后自动存草稿', status = 'draft';
   bool addWhitelist = true, busy = false, sent = false;
+  bool historyOpen = false;
   Timer? debounce;
   @override
   void initState() {
@@ -165,7 +167,10 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
       return;
     }
     debounce?.cancel();
-    setState(() => busy = true);
+    setState(() {
+      busy = true;
+      historyOpen = false;
+    });
     try {
       final tooLarge =
           attachments.fold<num>(0, (sum, a) => sum + (a['mb'] as num? ?? 0)) >
@@ -289,6 +294,15 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
       ),
     ], 8),
   );
+
+  void previewHistory() {
+    if (!validEmail(to.text)) {
+      widget.onToast('请先填写收件人邮箱或选择笔友');
+      return;
+    }
+    setState(() => historyOpen = true);
+  }
+
   Future<void> pickFiles() async {
     try {
       final result = await FilePicker.pickFiles();
@@ -375,7 +389,24 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Stack(
+    children: [
+      editor(context),
+      if (historyOpen)
+        Positioned.fill(
+          child: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: to,
+            builder: (context, value, _) => ComposeHistoryPreview(
+              controller: c,
+              recipient: value.text,
+              onClose: () => setState(() => historyOpen = false),
+            ),
+          ),
+        ),
+    ],
+  );
+
+  Widget editor(BuildContext context) {
     final p = context.palette;
     return Column(
       children: [
@@ -456,6 +487,12 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
                             '收件人',
                             style: TextStyle(fontSize: 12, color: p.secondary),
                           ),
+                        ),
+                        TextAction(
+                          '历史来往',
+                          size: 12,
+                          color: p.accent,
+                          onTap: previewHistory,
                         ),
                         TextAction(
                           '选笔友',
