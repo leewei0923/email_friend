@@ -229,7 +229,7 @@ extension _MailScreens on _MailAppState {
     final l = c.letters.where((x) => x['id'] == currentLetter).firstOrNull;
     if (l == null) {
       return Column(
-        children: [SubHeader(title: '信件不存在', onBack: () => go(readReturnPage))],
+        children: [SubHeader(title: '信件不存在', onBack: currentPageAction(back))],
       );
     }
     final isSent = l['direction'] == 'sent';
@@ -243,7 +243,7 @@ extension _MailScreens on _MailAppState {
         Column(
           children: [
             SubHeader(
-              onBack: () => go(readReturnPage),
+              onBack: currentPageAction(back),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -516,7 +516,7 @@ extension _MailScreens on _MailAppState {
         .firstOrNull;
     if (pal == null) {
       return Column(
-        children: [SubHeader(title: '笔友不存在', onBack: () => go('penpals'))],
+        children: [SubHeader(title: '笔友不存在', onBack: currentPageAction(back))],
       );
     }
     final emails = (pal['emails'] as List).cast<String>();
@@ -540,7 +540,7 @@ extension _MailScreens on _MailAppState {
       children: [
         SubHeader(
           title: '笔友详情',
-          onBack: () => go('penpals'),
+          onBack: currentPageAction(back),
           trailing: IconSquare(
             'pen',
             label: '编辑笔友',
@@ -971,7 +971,7 @@ extension _MailScreens on _MailAppState {
         .toList();
     return Column(
       children: [
-        SubHeader(title: '归档与移出', onBack: () => go('profile')),
+        SubHeader(title: '归档与移出', onBack: currentPageAction(back)),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
@@ -1029,7 +1029,7 @@ extension _MailScreens on _MailAppState {
     children: [
       SubHeader(
         title: '草稿箱',
-        onBack: () => go('profile'),
+        onBack: currentPageAction(back),
         trailing: Text(
           '${c.drafts.length}',
           style: TextStyle(fontSize: 12.5, color: p.muted),
@@ -1163,7 +1163,7 @@ extension _MailScreens on _MailAppState {
 
   Widget settings(BuildContext context) => Column(
     children: [
-      SubHeader(title: '账号与同步', onBack: () => go('profile')),
+      SubHeader(title: '账号与同步', onBack: currentPageAction(back)),
       PageScroll(
         noTab: true,
         child: Column(

@@ -1,0 +1,201 @@
+{
+  "viewMode": "compare",
+  "page": "inbox",
+  "prevPage": "inbox",
+  "theme": "sky",
+  "account": {
+    "email": "linyuan@qq.com",
+    "provider": "QQ 邮箱",
+    "imapHost": "imap.qq.com",
+    "imapPort": "993",
+    "smtpHost": "smtp.qq.com",
+    "smtpPort": "465",
+    "ssl": true,
+    "bound": true,
+    "authExpired": false
+  },
+  "sync": {
+    "freq": "每小时",
+    "wifiOnly": true,
+    "lastText": "刚刚同步",
+    "syncing": false,
+    "cacheMB": 16.8,
+    "diag": null
+  },
+  "sim": {
+    "emptyMode": "normal",
+    "sendSim": "ok"
+  },
+  "ui": {
+    "readMode": "clean",
+    "headerOpen": false,
+    "currentLetterId": "l1",
+    "editingPenpalId": null,
+    "penpalSearch": "",
+    "bindProvider": "qq",
+    "bindManual": false,
+    "guideTab": "qq",
+    "demoOpen": false
+  },
+  "penpals": [
+    {
+      "id": "p1",
+      "name": "陈默",
+      "emails": [
+        "chenmo@gmail.com",
+        "cm_notes@qq.com"
+      ],
+      "keyword": "",
+      "paused": false
+    },
+    {
+      "id": "p2",
+      "name": "林栀",
+      "emails": [
+        "linzhi@outlook.com"
+      ],
+      "keyword": "长信",
+      "paused": false
+    },
+    {
+      "id": "p3",
+      "name": "周屿",
+      "emails": [
+        "zhouyu@163.com"
+      ],
+      "keyword": "",
+      "paused": false
+    },
+    {
+      "id": "p4",
+      "name": "许清",
+      "emails": [
+        "xuqing@icloud.com"
+      ],
+      "keyword": "",
+      "paused": true
+    },
+    {
+      "id": "p5",
+      "name": "沈安",
+      "emails": [
+        "shenan@qq.com"
+      ],
+      "keyword": "",
+      "paused": false
+    }
+  ],
+  "letters": [
+    {
+      "id": "l1",
+      "fromName": "陈默",
+      "fromEmail": "chenmo@gmail.com",
+      "toEmail": "linyuan@qq.com",
+      "time": "21:14",
+      "fullTime": "2026-12-24 21:14",
+      "subject": "今晚沿着河边多走了两站",
+      "unread": true,
+      "starred": false,
+      "preview": "晚饭后没直接坐地铁，沿着河边慢慢走了二十分钟，风吹过来挺舒服的。",
+      "body": "林远：\n\n晚饭后没直接坐地铁，沿着河边慢慢走了二十分钟，风吹过来挺舒服的。\n\n前几天你说最近总觉得事情一件接一件，其实我也差不多，直到今天关了手机消息走那一段，才感觉脑子慢慢空下来一点。下周要是不忙，找个下午一起喝杯热的吧。\n\n陈默",
+      "rawHtml": "<div style=\"border-bottom:1px solid #d0d5dd;padding-bottom:8px;margin-bottom:10px;color:#555;\">\nFrom: \"Chen Mo\" &lt;chenmo@gmail.com&gt;<br>\nTo: linyuan@qq.com<br>\nDate: Thu, 24 Dec 2026 21:14:02 +0800<br>\nSubject: 今晚沿着河边多走了两站<br>\nMessage-ID: &lt;CAD79a@mail.gmail.com&gt;\n</div>\n<p>林远：晚饭后没直接坐地铁，沿着河边慢慢走了二十分钟，风吹过来挺舒服的。</p>\n<hr style=\"border:none;border-top:1px solid #e0e0e0;margin:12px 0;\">\n<div style=\"color:#777;font-size:10.5px;\">--<br>Chen Mo | Product Designer<br>本邮件包含保密信息，仅供指定收件人阅读。</div>\n<blockquote style=\"margin:8px 0 0;padding-left:8px;border-left:2px solid #bbb;color:#888;\">On 2026-12-20, linyuan@qq.com wrote:<br>&gt; 最近忙得有点转不过来，等下周空一点再碰面。</blockquote>",
+      "attachments": [
+        {
+          "name": "河边路灯.jpg",
+          "size": "1.4 MB",
+          "kind": "image"
+        }
+      ]
+    },
+    {
+      "id": "l2",
+      "fromName": "林栀",
+      "fromEmail": "linzhi@outlook.com",
+      "toEmail": "linyuan@qq.com",
+      "time": "昨天",
+      "fullTime": "2026-12-23 19:40",
+      "subject": "这两天突然降温了",
+      "unread": true,
+      "starred": true,
+      "preview": "今天出门差点没反应过来，风比昨天凉了不少，记得把厚外套翻出来。",
+      "body": "林远：\n\n今天出门差点没反应过来，风比昨天凉了不少，记得把厚外套翻出来。\n\n晚上顺路买了点橘子，比上周那批甜。上周你借给我的那本书快看完了，看完找时间还你，顺便聊聊里面那几段笔记。\n\n林栀",
+      "rawHtml": "<div style=\"color:#555;border-bottom:1px solid #d0d5dd;padding-bottom:6px;margin-bottom:8px;\">From: linzhi@outlook.com<br>Subject: [长信] 这两天突然降温了</div><p>今天出门差点没反应过来，风比昨天凉了不少。</p>",
+      "attachments": []
+    },
+    {
+      "id": "l3",
+      "fromName": "周屿",
+      "fromEmail": "zhouyu@163.com",
+      "toEmail": "linyuan@qq.com",
+      "time": "12月21日",
+      "fullTime": "2026-12-21 16:05",
+      "subject": "新买的那包咖啡豆还不错",
+      "unread": false,
+      "starred": false,
+      "preview": "试了你上次推荐的那家烘豆店，中焙确实不酸，早上做美式挺合适。",
+      "body": "林远：\n\n试了你上次推荐的那家烘豆店，中焙确实不酸，早上做美式挺合适。\n\n包装袋上写着适合手冲，但我早上赶时间还是用摩卡壶煮的，味道也挺稳。下次买豆子的时候我顺便多带一包给你。\n\n周屿",
+      "rawHtml": "<div style=\"color:#555;\">From: zhouyu@163.com</div><p>试了你上次推荐的那家烘豆店，中焙确实不酸。</p>",
+      "attachments": []
+    },
+    {
+      "id": "l4",
+      "fromName": "许清",
+      "fromEmail": "xuqing@icloud.com",
+      "toEmail": "linyuan@qq.com",
+      "time": "12月18日",
+      "fullTime": "2026-12-18 22:10",
+      "subject": "那本书还剩最后两章",
+      "unread": false,
+      "starred": false,
+      "preview": "比想象中好读很多，周末找个安静的下午就能收尾，看完寄给你。",
+      "body": "林远：\n\n比想象中好读很多，周末找个安静的下午就能收尾，看完寄给你。\n\n里面有几页我夹了便利贴，都是觉得写得很实在的地方，你要是介意我寄之前抽掉。\n\n许清",
+      "rawHtml": "<div style=\"color:#555;\">From: xuqing@icloud.com</div><p>比想象中好读很多，周末就能收尾。</p>",
+      "attachments": [
+        {
+          "name": "读书摘录.pdf",
+          "size": "420 KB",
+          "kind": "doc"
+        }
+      ]
+    },
+    {
+      "id": "l5",
+      "fromName": "沈安",
+      "fromEmail": "shenan@qq.com",
+      "toEmail": "linyuan@qq.com",
+      "time": "12月12日",
+      "fullTime": "2026-12-12 14:28",
+      "subject": "周末看了那部老纪录片",
+      "unread": false,
+      "starred": false,
+      "preview": "画面挺平静的，没有刻意煽情，配乐也很克制，挺适合冬天晚上看。",
+      "body": "林远：\n\n画面挺平静的，没有刻意煽情，配乐也很克制，挺适合冬天晚上看。\n\n本来以为会犯困，结果一口气看到结尾。你最近要是也有类似片子，记得发个片名给我。\n\n沈安",
+      "rawHtml": "<div style=\"color:#555;\">From: shenan@qq.com</div><p>画面挺平静的，没有刻意煽情。</p>",
+      "attachments": []
+    }
+  ],
+  "drafts": [
+    {
+      "id": "d1",
+      "toEmail": "linzhi@outlook.com",
+      "toName": "林栀",
+      "subject": "",
+      "body": "我这周也刚翻出羽绒服，那本书不急，等你看完慢慢还就行。",
+      "savedAt": "12月23日 22:05",
+      "status": "draft",
+      "reason": "",
+      "attachments": []
+    },
+    {
+      "id": "d2",
+      "toEmail": "chenmo@gmail.com",
+      "toName": "陈默",
+      "subject": "下周见面时间",
+      "body": "周三或者周四晚上我都可以，看你那边方便。",
+      "savedAt": "12月24日 13:20",
+      "status": "network",
+      "reason": "网络断开未发出，恢复连接后可重试发送",
+      "attachments": []
+    }
+  ]
+}

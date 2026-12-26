@@ -6,6 +6,7 @@ import 'package:email_friend/main.dart';
 import 'package:email_friend/ui/editors.dart';
 import 'package:email_friend/ui/apple_page_transition.dart';
 import 'package:email_friend/ui/compose_sheet.dart';
+import 'package:email_friend/ui/design.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -61,66 +62,62 @@ class _PageState extends State<_Page> {
 }
 
 void main() {
-  testWidgets(
-    'Cupertino push retains editor state and retires the old page at 300ms',
-    (tester) async {
-      final disposed = <String>[];
-      final page = ValueNotifier('A');
-      addTearDown(page.dispose);
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Center(
-              child: SizedBox(
-                width: 400,
-                child: ValueListenableBuilder(
-                  valueListenable: page,
-                  builder: (context, name, _) => ApplePageSwitcher(
-                    pageKey: name,
-                    motion: AppPageMotion.push,
-                    child: _Page(name, disposed),
-                  ),
+  testWidgets('push retains editor state and retires the old page at 280ms', (
+    tester,
+  ) async {
+    final disposed = <String>[];
+    final page = ValueNotifier('A');
+    addTearDown(page.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 400,
+              child: ValueListenableBuilder(
+                valueListenable: page,
+                builder: (context, name, _) => ApplePageSwitcher(
+                  pageKey: name,
+                  motion: AppPageMotion.push,
+                  child: _Page(name, disposed),
                 ),
               ),
             ),
           ),
         ),
-      );
-      await tester.enterText(find.byType(TextField), '保留编辑内容');
-      final original = tester.state<_PageState>(find.byType(_Page));
-      page.value = 'B';
-      await tester.pump();
-      expect(disposed, isEmpty);
-      expect(find.byType(_Page), findsNWidgets(2));
-      expect(
-        tester.state<_PageState>(find.byType(_Page).first),
-        same(original),
-      );
-      expect(original.controller.text, '保留编辑内容');
-      final previous = find.ancestor(
-        of: find.byType(_Page).first,
-        matching: find.byType(IgnorePointer),
-      );
-      expect(tester.widget<IgnorePointer>(previous.first).ignoring, true);
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(disposed, isEmpty);
-      await tester.pump(const Duration(milliseconds: 99));
-      expect(disposed, isEmpty);
-      // Cross the endpoint to allow for floating-point ticker timestamps.
-      await tester.pump(const Duration(milliseconds: 2));
-      expect(disposed, ['A'], reason: 'Old content must not linger underneath');
-      final field = find.byType(TextField);
-      expect(field, findsOneWidget);
-      final incomingState = tester.state<_PageState>(find.byType(_Page));
-      await tester.enterText(field, '新页面可以继续编辑');
-      await tester.pump();
-      expect(disposed, ['A']);
-      expect(find.byType(_Page), findsOneWidget);
-      expect(tester.state<_PageState>(find.byType(_Page)), same(incomingState));
-      expect(incomingState.controller.text, '新页面可以继续编辑');
-      expect(tester.takeException(), isNull);
-    },
-  );
+      ),
+    );
+    await tester.enterText(find.byType(TextField), '保留编辑内容');
+    final original = tester.state<_PageState>(find.byType(_Page));
+    page.value = 'B';
+    await tester.pump();
+    expect(disposed, isEmpty);
+    expect(find.byType(_Page), findsNWidgets(2));
+    expect(tester.state<_PageState>(find.byType(_Page).first), same(original));
+    expect(original.controller.text, '保留编辑内容');
+    final previous = find.ancestor(
+      of: find.byType(_Page).first,
+      matching: find.byType(IgnorePointer),
+    );
+    expect(tester.widget<IgnorePointer>(previous.first).ignoring, true);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(disposed, isEmpty);
+    await tester.pump(const Duration(milliseconds: 79));
+    expect(disposed, isEmpty);
+    // Cross the endpoint to allow for floating-point ticker timestamps.
+    await tester.pump(const Duration(milliseconds: 2));
+    expect(disposed, ['A'], reason: 'Old content must not linger underneath');
+    final field = find.byType(TextField);
+    expect(field, findsOneWidget);
+    final incomingState = tester.state<_PageState>(find.byType(_Page));
+    await tester.enterText(field, '新页面可以继续编辑');
+    await tester.pump();
+    expect(disposed, ['A']);
+    expect(find.byType(_Page), findsOneWidget);
+    expect(tester.state<_PageState>(find.byType(_Page)), same(incomingState));
+    expect(incomingState.controller.text, '新页面可以继续编辑');
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'rapid switches discard interrupted pages and settle on the latest',
@@ -207,6 +204,7 @@ void main() {
                     builder: (context, name, _) => ApplePageSwitcher(
                       pageKey: name,
                       motion: motion,
+                      backgroundColor: const Color(0xFF0000FF),
                       child: name == 'C'
                           ? const Center(
                               child: SizedBox(
@@ -301,7 +299,7 @@ void main() {
 
   for (final motion in [AppPageMotion.push, AppPageMotion.present]) {
     testWidgets(
-      'normal $motion clips underlying controls behind transparent content',
+      'normal $motion covers underlying controls behind transparent content',
       (tester) async {
         final page = ValueNotifier(false);
         final boundaryKey = GlobalKey();
@@ -321,6 +319,7 @@ void main() {
                       builder: (context, opened, _) => ApplePageSwitcher(
                         pageKey: opened,
                         motion: motion,
+                        backgroundColor: const Color(0xFF0000FF),
                         child: opened
                             ? const SizedBox.expand(
                                 key: ValueKey('arriving'),
@@ -408,6 +407,7 @@ void main() {
                       builder: (context, name, _) => ApplePageSwitcher(
                         pageKey: name,
                         motion: motion,
+                        backgroundColor: const Color(0xFF0000FF),
                         child: name == 'detail'
                             ? const ColoredBox(
                                 key: ValueKey('old-detail'),
@@ -478,7 +478,7 @@ void main() {
     );
   }
 
-  testWidgets('toolbar and system back complete Cupertino exits in 300ms', (
+  testWidgets('toolbar and system back complete exits within 300ms', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
@@ -509,6 +509,148 @@ void main() {
     await tester.pump(const Duration(milliseconds: 301));
     expect(find.text('笔友详情'), findsNothing);
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final direction in TextDirection.values) {
+    for (final motion in [
+      AppPageMotion.push,
+      AppPageMotion.pop,
+      AppPageMotion.present,
+      AppPageMotion.dismiss,
+    ]) {
+      testWidgets('$motion in $direction decelerates without reversing', (
+        tester,
+      ) async {
+        final page = ValueNotifier('A');
+        addTearDown(page.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Directionality(
+              textDirection: direction,
+              child: Center(
+                child: SizedBox(
+                  width: 200,
+                  height: 200,
+                  child: ValueListenableBuilder(
+                    valueListenable: page,
+                    builder: (context, name, _) => ApplePageSwitcher(
+                      pageKey: name,
+                      motion: motion,
+                      child: SizedBox.expand(key: ValueKey(name)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        page.value = 'B';
+        await tester.pump();
+        final returning =
+            motion == AppPageMotion.pop || motion == AppPageMotion.dismiss;
+        final vertical =
+            motion == AppPageMotion.present || motion == AppPageMotion.dismiss;
+        final moving = find.byKey(ValueKey(returning ? 'A' : 'B'));
+        final start = tester.getTopLeft(moving);
+        var previous = start;
+        var previousDistance = double.infinity;
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 40));
+          final current = tester.getTopLeft(moving);
+          final delta = current - previous;
+          final sign = returning ? 1 : -1;
+          final travel = vertical
+              ? delta.dy * sign
+              : delta.dx * sign * (direction == TextDirection.ltr ? 1 : -1);
+          expect(
+            travel,
+            greaterThan(0),
+            reason: 'Keep the navigation direction',
+          );
+          expect(
+            travel,
+            lessThan(previousDistance),
+            reason: 'Each frame interval should move less as the page settles',
+          );
+          expect(vertical ? delta.dx : delta.dy, closeTo(0, .001));
+          previousDistance = travel;
+          previous = current;
+        }
+        await tester.pumpAndSettle();
+        expect(
+          tester.getTopLeft(find.byKey(const ValueKey('B'))),
+          const Offset(300, 200),
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  for (final delay in [40, 180]) {
+    testWidgets('opening a detail ${delay}ms after a tab still slides', (
+      tester,
+    ) async {
+      final page = ValueNotifier('inbox');
+      addTearDown(page.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ValueListenableBuilder(
+            valueListenable: page,
+            builder: (context, name, _) => ApplePageSwitcher(
+              pageKey: name,
+              motion: name == 'detail'
+                  ? AppPageMotion.push
+                  : AppPageMotion.tabs,
+              child: SizedBox.expand(key: ValueKey(name)),
+            ),
+          ),
+        ),
+      );
+      page.value = 'penpals';
+      await tester.pump();
+      await tester.pump(Duration(milliseconds: delay));
+      page.value = 'detail';
+      await tester.pump();
+      final detail = find.byKey(const ValueKey('detail'));
+      expect(tester.getTopLeft(detail).dx, 800);
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(tester.getTopLeft(detail).dx, inExclusiveRange(0, 800));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(detail), Offset.zero);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('the tab bar travels with its page on push and return', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final controller = MailController(MemoryStore());
+    await controller.initialize(
+      seedJson: File('test/fixtures/seed.json').readAsStringSync(),
+    );
+    await tester.pumpWidget(MyApp(controller: controller));
+    await tester.pumpAndSettle();
+    final bar = find.byType(PastelNavigation);
+    final resting = tester.getTopLeft(bar);
+    await tester.tap(find.text('陈默'));
+    await tester.pump();
+    expect(bar, findsOneWidget, reason: 'The outgoing bar should not vanish');
+    expect(tester.getTopLeft(bar), resting);
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(tester.getTopLeft(bar).dx, lessThan(resting.dx));
+    await tester.pumpAndSettle();
+    expect(bar, findsNothing);
+    await tester.tap(find.bySemanticsLabel('返回'));
+    await tester.pump();
+    expect(tester.getTopLeft(bar).dx, lessThan(resting.dx));
+    final entering = tester.getTopLeft(bar).dx;
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(tester.getTopLeft(bar).dx, inExclusiveRange(entering, resting.dx));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(bar), resting);
     expect(tester.takeException(), isNull);
   });
 

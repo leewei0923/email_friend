@@ -200,7 +200,42 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
             c.penpals.any((pal) => pal['id'] == currentPenpal)
         ? 'penpal-detail'
         : 'penpals',
+    motion: AppPageMotion.pop,
   );
+
+  // Toolbar and system back must use the same destinations and exit motions.
+  // Overlays take priority; compose owns its save-before-leaving operation.
+  void back() {
+    if (sending) return;
+    if (quickMail != null) {
+      closeQuickMenu();
+    } else if (receivedNoticeVisible) {
+      closeReceivedNotice();
+    } else if (drawer != null) {
+      closeDrawer();
+    } else {
+      switch (page) {
+        case 'penpal-detail':
+          go('penpals', motion: AppPageMotion.pop);
+        case 'penpal-edit':
+          leavePenpalEdit();
+        case 'read':
+          go(readReturnPage, motion: AppPageMotion.pop);
+        case 'compose':
+          unawaited(composeKey.currentState?.back() ?? Future<void>.value());
+        case 'drafts':
+        case 'organized':
+        case 'settings':
+          go('profile', motion: AppPageMotion.pop);
+        case 'bind':
+          if (c.account['bound'] == true) {
+            go(pageTrail.lastOrNull ?? 'settings', motion: AppPageMotion.pop);
+          }
+        default:
+          go('inbox');
+      }
+    }
+  }
 
   void startSend(String recipient) {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -436,34 +471,13 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) => PopScope(
     canPop:
-        page == 'inbox' &&
+        (page == 'inbox' || (page == 'bind' && c.account['bound'] != true)) &&
+        !sending &&
         drawer == null &&
         quickMail == null &&
         !receivedNoticeVisible,
     onPopInvokedWithResult: (didPop, result) {
-      if (sending) return;
-      if (!didPop) {
-        if (quickMail != null) {
-          closeQuickMenu();
-        } else if (receivedNoticeVisible) {
-          closeReceivedNotice();
-        } else if (drawer != null) {
-          closeDrawer();
-        } else {
-          switch (page) {
-            case 'penpal-detail':
-              go('penpals');
-            case 'penpal-edit':
-              leavePenpalEdit();
-            case 'read':
-              go(readReturnPage);
-            case 'compose':
-              unawaited(composeKey.currentState?.back() ?? Future.value());
-            default:
-              go('inbox');
-          }
-        }
-      }
+      if (!didPop) back();
     },
     child: Scaffold(
       resizeToAvoidBottomInset: true,
@@ -499,11 +513,11 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
                 },
               ),
               motion: pageMotion,
-              child: view(context),
+              backgroundColor: p.base[1],
+              child: pageView(context),
             ),
           ),
         ),
-        if (['inbox', 'penpals', 'profile'].contains(page)) navigation(context),
         if (sentNoticeVisible)
           Positioned(
             top: sentNoticeTop(context),
@@ -701,6 +715,21 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
   double sentNoticeTop(BuildContext context) =>
       (56 - MediaQuery.viewPaddingOf(context).top).clamp(12.0, 56.0);
 
+  Widget pageView(BuildContext context, {String? destination}) {
+    final selected = destination ?? page;
+    final content = view(context, destination: selected);
+    if (!['inbox', 'penpals', 'profile'].contains(selected)) return content;
+    // Keep the tab bar on its page during pushes and returns, so it follows
+    // the same movement instead of appearing or disappearing on the first frame.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        content,
+        navigation(context, selected: selected),
+      ],
+    );
+  }
+
   Widget view(BuildContext context, {String? destination}) =>
       switch (destination ?? page) {
         'inbox' => inbox(context),
@@ -713,27 +742,14 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
         'settings' => settings(context),
         'compose' => PaperPlaneSendTransition(
           sending: sending,
-          background: Stack(
-            fit: StackFit.expand,
-            children: [
-              view(context, destination: composeReturnPage),
-              if (['inbox', 'penpals', 'profile'].contains(composeReturnPage))
-                navigation(context, selected: composeReturnPage),
-            ],
-          ),
+          background: pageView(context, destination: composeReturnPage),
           onNotice: currentPageAction(showSentNotice),
           onCompleted: currentPageAction(finishSend),
           child: ComposePage(
             key: composeKey,
             controller: c,
             sheetBackground: composeAsSheet
-                ? Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      view(context, destination: composeReturnPage),
-                      navigation(context, selected: composeReturnPage),
-                    ],
-                  )
+                ? pageView(context, destination: composeReturnPage)
                 : null,
             initial: compose!,
             onBack: currentPageAction(() => go(composeReturnPage)),
@@ -747,13 +763,13 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
         'penpal-edit' => PenpalEditPage(
           controller: c,
           id: editingId,
-          onBack: currentPageAction(leavePenpalEdit),
+          onBack: currentPageAction(back),
           onToast: toast,
           confirm: confirm,
         ),
         'bind' => BindPage(
           controller: c,
-          onBack: currentPageAction(() => go('settings')),
+          onBack: currentPageAction(back),
           onDone: currentPageAction(() {
             emptyMode = 'emptyNoPenpal';
             go('inbox');

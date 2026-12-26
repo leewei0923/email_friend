@@ -1,20 +1,21 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/scheduler.dart';
 
 enum AppPageMotion { tabs, push, pop, present, dismiss, none }
 
-/// Cupertino navigation over the app's existing, stationary paper canvas.
+/// Directional navigation with a shared, non-overshooting easing curve.
 class ApplePageSwitcher extends StatefulWidget {
   const ApplePageSwitcher({
     super.key,
     required this.pageKey,
     required this.child,
     this.motion = AppPageMotion.push,
+    this.backgroundColor = CupertinoColors.white,
   });
 
   final Object pageKey;
   final Widget child;
   final AppPageMotion motion;
+  final Color backgroundColor;
 
   @override
   State<ApplePageSwitcher> createState() => _ApplePageSwitcherState();
@@ -22,10 +23,9 @@ class ApplePageSwitcher extends StatefulWidget {
 
 class _ApplePageSwitcherState extends State<ApplePageSwitcher>
     with SingleTickerProviderStateMixin {
-  static const _navigationDuration = Duration(milliseconds: 300);
+  static const _navigationDuration = Duration(milliseconds: 280);
   late final AnimationController _controller;
-  late final CurvedAnimation _horizontal;
-  late final CurvedAnimation _vertical;
+  late final CurvedAnimation _position;
   late final CurvedAnimation _fade;
   late final Animation<double> _opacity;
   late _PageEntry _current;
@@ -33,7 +33,6 @@ class _ApplePageSwitcherState extends State<ApplePageSwitcher>
   AppPageMotion _motion = AppPageMotion.push;
   bool _singlePage = false;
   bool _reversing = false;
-  Duration? _lastPageChange;
 
   @override
   void initState() {
@@ -43,16 +42,12 @@ class _ApplePageSwitcherState extends State<ApplePageSwitcher>
       value: 1,
       duration: _navigationDuration,
     )..addStatusListener(_finished);
-    // Match the primary position curves used by Flutter's Cupertino widgets.
-    _horizontal = CurvedAnimation(
+    // Use the same deceleration on entry and exit, without a speed spike or
+    // spring overshoot. Reversing the controller must also reverse the curve.
+    _position = CurvedAnimation(
       parent: _controller,
-      curve: Curves.fastEaseInToSlowEaseOut,
-      reverseCurve: Curves.fastEaseInToSlowEaseOut.flipped,
-    );
-    _vertical = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.linearToEaseOut,
-      reverseCurve: Curves.linearToEaseOut.flipped,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeOutCubic.flipped,
     );
     _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
     _opacity = Tween<double>(begin: .92, end: 1).animate(_fade);
@@ -77,12 +72,9 @@ class _ApplePageSwitcherState extends State<ApplePageSwitcher>
       _current.child = widget.child;
       return;
     }
-    final now = SchedulerBinding.instance.currentFrameTimeStamp;
-    final interrupted =
-        _controller.isAnimating ||
-        (_lastPageChange != null &&
-            now - _lastPageChange! < _navigationDuration);
-    _lastPageChange = now;
+    // Tabs only fade in place. Opening a detail during that fade should still
+    // slide normally, rather than randomly losing its direction for 300 ms.
+    final interrupted = _controller.isAnimating && !_singlePage;
     _controller.stop();
     _motion = widget.motion;
     _singlePage = interrupted || _motion == AppPageMotion.tabs;
@@ -93,7 +85,10 @@ class _ApplePageSwitcherState extends State<ApplePageSwitcher>
     _current = _PageEntry(widget.child);
     _controller.duration = _singlePage
         ? Duration(milliseconds: interrupted ? 120 : 160)
+        : _motion == AppPageMotion.present || _motion == AppPageMotion.dismiss
+        ? const Duration(milliseconds: 300)
         : _navigationDuration;
+    _controller.reverseDuration = const Duration(milliseconds: 240);
     if (_skipAnimation || _motion == AppPageMotion.none) {
       _completeImmediately();
     } else if (_reversing) {
@@ -118,8 +113,7 @@ class _ApplePageSwitcherState extends State<ApplePageSwitcher>
   @override
   void dispose() {
     _controller.removeStatusListener(_finished);
-    _horizontal.dispose();
-    _vertical.dispose();
+    _position.dispose();
     _fade.dispose();
     _controller.dispose();
     super.dispose();
@@ -129,26 +123,24 @@ class _ApplePageSwitcherState extends State<ApplePageSwitcher>
     final vertical =
         _motion == AppPageMotion.present || _motion == AppPageMotion.dismiss;
     final underneath = !_singlePage && (active == _reversing);
-    final primary = _singlePage || underneath
-        ? kAlwaysCompleteAnimation
-        : _controller;
-    final secondary = underneath && !vertical
-        ? _controller
-        : kAlwaysDismissedAnimation;
-    final content = RepaintBoundary(key: entry.contentKey, child: entry.child);
+    final content = RepaintBoundary(
+      key: entry.contentKey,
+      child: ColoredBox(color: widget.backgroundColor, child: entry.child),
+    );
+    final position = underneath
+        ? Tween<Offset>(
+            begin: Offset.zero,
+            end: vertical ? Offset.zero : const Offset(-.25, 0),
+          )
+        : Tween<Offset>(
+            begin: vertical ? const Offset(0, 1) : const Offset(1, 0),
+            end: Offset.zero,
+          );
     final Widget transition = _singlePage
         ? FadeTransition(opacity: _opacity, child: content)
-        : vertical
-        ? CupertinoFullscreenDialogTransition(
-            primaryRouteAnimation: primary,
-            secondaryRouteAnimation: secondary,
-            linearTransition: false,
-            child: content,
-          )
-        : CupertinoPageTransition(
-            primaryRouteAnimation: primary,
-            secondaryRouteAnimation: secondary,
-            linearTransition: false,
+        : SlideTransition(
+            position: position.animate(_position),
+            textDirection: Directionality.of(context),
             child: content,
           );
     return KeyedSubtree(
@@ -159,18 +151,7 @@ class _ApplePageSwitcherState extends State<ApplePageSwitcher>
           excluding: !active,
           child: ExcludeSemantics(
             excluding: !active,
-            child: TickerMode(
-              enabled: active,
-              child: ClipRect(
-                clipper: _UncoveredPageClipper(
-                  progress: vertical ? _vertical : _horizontal,
-                  enabled: underneath && _previous != null,
-                  vertical: vertical,
-                  textDirection: Directionality.of(context),
-                ),
-                child: transition,
-              ),
-            ),
+            child: TickerMode(enabled: active, child: transition),
           ),
         ),
       ),
@@ -199,42 +180,4 @@ class _PageEntry {
   // Keep editor state when a page changes between foreground/background roles
   // or between horizontal navigation and a fullscreen dialog transition.
   final contentKey = GlobalKey();
-}
-
-/// Transparent page bodies must not show the other page's controls underneath.
-/// Reveal only the uncovered strip; keep the existing paper background intact.
-class _UncoveredPageClipper extends CustomClipper<Rect> {
-  _UncoveredPageClipper({
-    required this.progress,
-    required this.enabled,
-    required this.vertical,
-    required this.textDirection,
-  }) : super(reclip: progress);
-
-  final Animation<double> progress;
-  final bool enabled, vertical;
-  final TextDirection textDirection;
-
-  @override
-  Rect getClip(Size size) {
-    if (!enabled) return Offset.zero & size;
-    final uncovered = (1 - progress.value).clamp(0.0, 1.0);
-    if (vertical) {
-      return Rect.fromLTWH(0, 0, size.width, size.height * uncovered);
-    }
-    final width = size.width * uncovered;
-    return Rect.fromLTWH(
-      textDirection == TextDirection.ltr ? 0 : size.width - width,
-      0,
-      width,
-      size.height,
-    );
-  }
-
-  @override
-  bool shouldReclip(_UncoveredPageClipper oldClipper) =>
-      progress != oldClipper.progress ||
-      enabled != oldClipper.enabled ||
-      vertical != oldClipper.vertical ||
-      textDirection != oldClipper.textDirection;
 }
