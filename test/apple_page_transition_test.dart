@@ -609,7 +609,7 @@ void main() {
     expect(find.byType(ComposePage), findsOneWidget);
     await tester.tap(navigationTab('我的'));
     // Simulate an async completion while the previous editor is sliding out.
-    editor.onSent();
+    editor.onSent('陈默');
     await tester.pumpAndSettle();
     final transition = tester.widget<ApplePageSwitcher>(
       find.byType(ApplePageSwitcher),

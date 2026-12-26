@@ -98,7 +98,7 @@ extension _MailScreens on _MailAppState {
                   onTap: () => go('penpal-edit'),
                 ),
               ])
-            : emptyMode == 'emptyNoLetters' || c.letters.isEmpty
+            : emptyMode == 'emptyNoLetters' || c.receivedLetters.isEmpty
             ? empty(context, '暂无白名单来信', '白名单过滤已开启，目前没有新的往来信件。', [
                 ActionButton(
                   '写一封信',
@@ -125,7 +125,7 @@ extension _MailScreens on _MailAppState {
                 ),
               )
             : columnGap(
-                c.letters
+                c.receivedLetters
                     .map(
                       (l) => letterRow(
                         context,
@@ -210,6 +210,7 @@ extension _MailScreens on _MailAppState {
         children: [SubHeader(title: '信件不存在', onBack: () => go(readReturnPage))],
       );
     }
+    final isSent = l['direction'] == 'sent';
     return Stack(
       children: [
         Column(
@@ -271,7 +272,9 @@ extension _MailScreens on _MailAppState {
                             children: [
                               Expanded(
                                 child: Text(
-                                  l['fromName'] as String,
+                                  isSent
+                                      ? '寄给 ${l['toName'] ?? l['toEmail']}'
+                                      : l['fromName'] as String,
                                   style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w600,
@@ -379,7 +382,7 @@ extension _MailScreens on _MailAppState {
           right: 16,
           bottom: 16,
           child: ActionButton(
-            '回信',
+            isSent ? '再写一封' : '回信',
             kind: 'primary',
             full: true,
             icon: 'reply',
@@ -387,8 +390,8 @@ extension _MailScreens on _MailAppState {
               'compose',
               draft: {
                 'id': null,
-                'toEmail': l['fromEmail'],
-                'toName': l['fromName'],
+                'toEmail': isSent ? l['toEmail'] : l['fromEmail'],
+                'toName': isSent ? l['toName'] : l['fromName'],
                 'subject':
                     'Re: ${(l['subject'] as String).replaceFirst(RegExp(r'^Re:\s*'), '')}',
                 'body': '',
@@ -435,10 +438,12 @@ extension _MailScreens on _MailAppState {
     final emails = (pal['emails'] as List).cast<String>();
     final addresses = emails.map((email) => email.trim().toLowerCase()).toSet();
     final history =
-        c.letters
+        (penpalHistorySent ? c.sentLetters : c.receivedLetters)
             .where(
               (letter) => addresses.contains(
-                (letter['fromEmail'] as String).trim().toLowerCase(),
+                (letter[penpalHistorySent ? 'toEmail' : 'fromEmail'] as String)
+                    .trim()
+                    .toLowerCase(),
               ),
             )
             .toList()
@@ -538,10 +543,29 @@ extension _MailScreens on _MailAppState {
                 ),
               ),
               const SizedBox(height: 24),
-              const PastelHeading('历史来信'),
+              Row(
+                children: [
+                  const Expanded(child: PastelHeading('历史信')),
+                  for (final (sent, label) in [
+                    (true, '已发送'),
+                    (false, '已接收'),
+                  ]) ...[
+                    if (!sent) const SizedBox(width: 6),
+                    Semantics(
+                      selected: penpalHistorySent == sent,
+                      child: ActionButton(
+                        label,
+                        small: true,
+                        kind: penpalHistorySent == sent ? 'tint' : 'soft',
+                        onTap: () => change(() => penpalHistorySent = sent),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
               const SizedBox(height: 6),
               Text(
-                '共 ${history.length} 封${unread > 0 ? ' · $unread 封未读' : ''} · 最近来信在前',
+                '共 ${history.length} 封${unread > 0 ? ' · $unread 封未读' : ''} · ${penpalHistorySent ? '最近寄出在前' : '最近来信在前'}',
                 style: TextStyle(fontSize: 12, color: p.muted),
               ),
               const SizedBox(height: 12),
@@ -555,10 +579,12 @@ extension _MailScreens on _MailAppState {
                     children: [
                       const LineIcon('inboxEmpty', size: 32),
                       const SizedBox(height: 12),
-                      const Text('还没有历史来信'),
+                      Text(penpalHistorySent ? '还没有已发送的信' : '还没有历史来信'),
                       const SizedBox(height: 8),
                       Text(
-                        '这位笔友的本地来信会保留在这里，\n也可以先写一封信，开启你们的交流。',
+                        penpalHistorySent
+                            ? '寄给这位笔友的信会保留在这里，\n写一封信，记录你们的交流。'
+                            : '这位笔友的本地来信会保留在这里，\n也可以先写一封信，开启你们的交流。',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12.5,
@@ -1146,7 +1172,7 @@ extension _MailScreens on _MailAppState {
                   () async {
                     try {
                       final ids = <String>[];
-                      for (final l in c.letters) {
+                      for (final l in c.receivedLetters) {
                         for (final a in l['attachments'] as List) {
                           if (a['blobId'] != null) {
                             ids.add(a['blobId'] as String);
@@ -1189,6 +1215,32 @@ extension _MailScreens on _MailAppState {
               ),
             ], 8),
             const SectionLabel('本地存储'),
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('演示数据'),
+                  const SizedBox(height: 6),
+                  Text(
+                    '补充笔友、往来信件和草稿，看看不同内容的展示效果。现有记录会保留，重复点击不会重复添加。',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: p.secondary,
+                      height: 1.7,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ActionButton(
+                    importingDemo ? '正在添加…' : '补充演示数据',
+                    kind: 'primary',
+                    onTap: importingDemo
+                        ? null
+                        : () => unawaited(importDemoData()),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
             Panel(
               child: Text(
                 '${c.store.engine} · 正文与附件独立保存\n演示模式 · 邮箱收发尚未接入服务器',

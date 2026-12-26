@@ -92,6 +92,9 @@ void main() {
         await capture('penpals');
         await tap('陈默');
         await capture('penpal-detail');
+        await tap('已发送');
+        await capture('penpal-history-sent');
+        await tap('已接收');
         await tester.tap(find.bySemanticsLabel('编辑笔友'));
         await tester.pumpAndSettle();
         await capture('penpal-edit-existing');

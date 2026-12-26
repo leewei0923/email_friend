@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../data/controller.dart';
 import '../data/storage.dart';
 import 'design.dart';
+import 'paper_plane_send_transition.dart';
 
 typedef DrawerOpener = void Function(String title, WidgetBuilder builder);
 typedef ConfirmAction =
@@ -29,7 +31,8 @@ class ComposePage extends StatefulWidget {
   });
   final MailController controller;
   final Json initial;
-  final VoidCallback onBack, closeDrawer, onDrafts, onSent;
+  final VoidCallback onBack, closeDrawer, onDrafts;
+  final ValueChanged<String> onSent;
   final ValueChanged<String> onToast;
   final DrawerOpener showDrawer;
   @override
@@ -152,7 +155,7 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
   }
 
   Future<void> send() async {
-    if (busy) return;
+    if (busy || sent) return;
     if (!validEmail(to.text)) {
       widget.onToast('请填写有效的收件人邮箱');
       return;
@@ -195,25 +198,55 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
       }
       // Keep the draft until the local demo transaction has committed successfully.
       final oldDrafts = List<Json>.from(c.drafts);
+      final oldLetters = List<Json>.from(c.letters);
+      final recipient = c.penpals
+          .where(
+            (p) => (p['emails'] as List).any(
+              (e) => e.toString().toLowerCase() == to.text.trim().toLowerCase(),
+            ),
+          )
+          .firstOrNull;
+      final recipientName =
+          recipient?['name'] as String? ??
+          (toName.isEmpty ? to.text.trim() : toName);
+      final now = DateTime.now();
+      c.state['letters'] = [
+        ...oldLetters,
+        {
+          'id': newId('l'),
+          'direction': 'sent',
+          'fromName': '我',
+          'fromEmail': c.account['email'],
+          'toName': recipientName,
+          'toEmail': to.text.trim(),
+          'time': clock(),
+          'fullTime': now
+              .toIso8601String()
+              .substring(0, 19)
+              .replaceFirst('T', ' '),
+          'subject': subject.text,
+          'body': body.text,
+          'preview': body.text.trim().replaceAll(RegExp(r'\s+'), ' '),
+          'rawHtml': '<pre>${const HtmlEscape().convert(body.text)}</pre>',
+          'unread': false,
+          'starred': false,
+          'attachments': attachments.map((a) => Json.from(a)).toList(),
+        },
+      ];
       c.state['drafts'] = c.drafts.where((d) => d['id'] != id).toList();
       try {
         await c.save();
       } catch (_) {
         c.state['drafts'] = oldDrafts;
         c.state['penpals'] = oldPenpals;
+        c.state['letters'] = oldLetters;
         rethrow;
       }
       sent = true;
-      unawaited(
-        c.store
-            .deleteBlobs(
-              attachments
-                  .where((a) => a['blobId'] != null)
-                  .map((a) => a['blobId'] as String),
-            )
-            .catchError((Object _) {}),
-      );
-      if (mounted) widget.onSent();
+      if (mounted) {
+        FocusManager.instance.primaryFocus?.unfocus();
+        widget.onSent(recipientName);
+      }
     } catch (_) {
       if (mounted) widget.onToast('保存失败，信件内容仍保留，请重试');
     } finally {
@@ -358,185 +391,193 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
         ),
         PageScroll(
           noTab: true,
-          child: columnGap([
-            if (error != null)
+          child: PaperPlaneComposeBody(
+            child: columnGap([
+              if (error != null)
+                Panel(
+                  highlight: true,
+                  highlightColor: danger,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 13,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        failLabel(status),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: danger,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        error!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          height: 1.6,
+                          color: danger,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          ActionButton(
+                            '去草稿箱',
+                            small: true,
+                            onTap: widget.onDrafts,
+                          ),
+                          const SizedBox(width: 8),
+                          ActionButton(
+                            '重试',
+                            small: true,
+                            kind: 'primary',
+                            onTap: () => unawaited(send()),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               Panel(
-                highlight: true,
-                highlightColor: danger,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
-                  vertical: 13,
+                  vertical: 12,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      failLabel(status),
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: danger,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      error!,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        height: 1.6,
-                        color: danger,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
                     Row(
                       children: [
-                        ActionButton(
-                          '去草稿箱',
-                          small: true,
-                          onTap: widget.onDrafts,
-                        ),
-                        const SizedBox(width: 8),
-                        ActionButton(
-                          '重试',
-                          small: true,
-                          kind: 'primary',
-                          onTap: () => unawaited(send()),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            Panel(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '收件人',
-                          style: TextStyle(fontSize: 12, color: p.secondary),
-                        ),
-                      ),
-                      TextAction(
-                        '选笔友',
-                        size: 12,
-                        color: p.accent,
-                        onTap: pickPenpal,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  EmailAddressField(
-                    controller: to,
-                    label: '收件人',
-                    onChanged: (v) {
-                      toName = '';
-                      edited(v);
-                    },
-                  ),
-                ],
-              ),
-            ),
-            if (isNew)
-              Panel(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 11,
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: Checkbox(
-                            value: addWhitelist,
-                            activeColor: p.accent,
-                            onChanged: (v) =>
-                                setState(() => addWhitelist = v ?? false),
+                        Expanded(
+                          child: Text(
+                            '收件人',
+                            style: TextStyle(fontSize: 12, color: p.secondary),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          '同时加入白名单',
-                          style: TextStyle(fontSize: 13, color: p.secondary),
+                        TextAction(
+                          '选笔友',
+                          size: 12,
+                          color: p.accent,
+                          onTap: pickPenpal,
                         ),
                       ],
                     ),
-                    if (addWhitelist) ...[
-                      const SizedBox(height: 8),
-                      MailField(
-                        controller: nick,
-                        hint: '备注昵称（选填）',
-                        bare: true,
-                        onChanged: edited,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            Panel(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: MailField(
-                controller: subject,
-                hint: '标题（选填）',
-                bare: true,
-                onChanged: edited,
-              ),
-            ),
-            Panel(
-              radius: 16,
-              padding: const EdgeInsets.fromLTRB(18, 20, 18, 22),
-              child: MailField(
-                controller: body,
-                hint: '写点什么…',
-                bare: true,
-                lines: 9,
-                onChanged: edited,
-              ),
-            ),
-            for (var i = 0; i < attachments.length; i++)
-              Panel(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${attachments[i]['name']} (${attachments[i]['size']})',
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                    ),
-                    IconSquare(
-                      'close',
-                      label: '移除附件',
-                      onTap: () async {
-                        final removed = attachments.removeAt(i);
-                        setState(() {});
-                        try {
-                          await persist();
-                          if (removed['blobId'] != null) {
-                            await c.store.deleteBlobs([
-                              removed['blobId'] as String,
-                            ]);
-                          }
-                        } catch (_) {
-                          attachments.insert(i, removed);
-                          if (mounted) setState(() {});
-                        }
+                    const SizedBox(height: 6),
+                    EmailAddressField(
+                      controller: to,
+                      label: '收件人',
+                      onChanged: (v) {
+                        toName = '';
+                        edited(v);
                       },
                     ),
                   ],
                 ),
               ),
-            ActionButton('+ 添加图片或附件', full: true, onTap: attachmentDrawer),
-          ], 8),
+              if (isNew)
+                Panel(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: Checkbox(
+                              value: addWhitelist,
+                              activeColor: p.accent,
+                              onChanged: (v) =>
+                                  setState(() => addWhitelist = v ?? false),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '同时加入白名单',
+                            style: TextStyle(fontSize: 13, color: p.secondary),
+                          ),
+                        ],
+                      ),
+                      if (addWhitelist) ...[
+                        const SizedBox(height: 8),
+                        MailField(
+                          controller: nick,
+                          hint: '备注昵称（选填）',
+                          bare: true,
+                          onChanged: edited,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              Panel(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: MailField(
+                  controller: subject,
+                  hint: '标题（选填）',
+                  bare: true,
+                  onChanged: edited,
+                ),
+              ),
+              Panel(
+                radius: 16,
+                padding: const EdgeInsets.fromLTRB(18, 20, 18, 22),
+                child: MailField(
+                  controller: body,
+                  hint: '写点什么…',
+                  bare: true,
+                  lines: 9,
+                  onChanged: edited,
+                ),
+              ),
+              for (var i = 0; i < attachments.length; i++)
+                Panel(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${attachments[i]['name']} (${attachments[i]['size']})',
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                      IconSquare(
+                        'close',
+                        label: '移除附件',
+                        onTap: () async {
+                          final removed = attachments.removeAt(i);
+                          setState(() {});
+                          try {
+                            await persist();
+                            if (removed['blobId'] != null) {
+                              await c.store.deleteBlobs([
+                                removed['blobId'] as String,
+                              ]);
+                            }
+                          } catch (_) {
+                            attachments.insert(i, removed);
+                            if (mounted) setState(() {});
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ActionButton('+ 添加图片或附件', full: true, onTap: attachmentDrawer),
+            ], 8),
+          ),
         ),
       ],
     );

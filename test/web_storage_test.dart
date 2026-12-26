@@ -16,7 +16,7 @@ void main() {
         expect(store.engine, 'IndexedDB');
         await store.commit({
           'letters': [
-            {'id': id, 'body': body},
+            {'id': id, 'body': body, 'direction': 'sent'},
           ],
         }, {});
         await store.putBlob(id, bytes);
@@ -27,6 +27,12 @@ void main() {
               .where((r) => r['id'] == id)
               .single['body'],
           body,
+        );
+        expect(
+          (await store.readAll())['letters']!
+              .where((r) => r['id'] == id)
+              .single['direction'],
+          'sent',
         );
         final restored = await store.getBlob(id);
         expect(restored!.length, bytes.length);

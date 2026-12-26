@@ -11,6 +11,7 @@ import 'design.dart';
 import 'editors.dart';
 import 'mail_list.dart';
 import 'apple_page_transition.dart';
+import 'paper_plane_send_transition.dart';
 
 part 'screens.dart';
 
@@ -33,9 +34,13 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
       composeReturnPage = 'inbox';
   Json? compose;
   bool raw = false, headerOpen = false, syncing = false;
+  bool sending = false, sentNoticeVisible = false;
+  String sentRecipient = '';
+  bool penpalHistorySent = false;
+  bool importingDemo = false;
   WidgetBuilder? drawer;
   String drawerTitle = '';
-  Timer? toastTimer, syncTimer;
+  Timer? toastTimer, syncTimer, sentNoticeTimer;
   final pageTrail = <String>[];
   AppPageMotion pageMotion = AppPageMotion.push;
   int pageVisit = 0;
@@ -71,6 +76,7 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     toastTimer?.cancel();
     syncTimer?.cancel();
+    sentNoticeTimer?.cancel();
     searchController.dispose();
     super.dispose();
   }
@@ -88,7 +94,7 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
     c.changed();
   }
 
-  void go(String next, {String? id, Json? draft}) {
+  void go(String next, {String? id, Json? draft, AppPageMotion? motion}) {
     if (next == page && id == null && draft == null) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
@@ -97,15 +103,17 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
       final tabSwitch = tabs.contains(page) && tabs.contains(next);
       final returnIndex = pageTrail.lastIndexOf(next);
       final returning = returnIndex >= 0;
-      pageMotion = tabSwitch
-          ? AppPageMotion.tabs
-          : next == 'compose'
-          ? AppPageMotion.present
-          : page == 'compose'
-          ? AppPageMotion.dismiss
-          : returning
-          ? AppPageMotion.pop
-          : AppPageMotion.push;
+      pageMotion =
+          motion ??
+          (tabSwitch
+              ? AppPageMotion.tabs
+              : next == 'compose'
+              ? AppPageMotion.present
+              : page == 'compose'
+              ? AppPageMotion.dismiss
+              : returning
+              ? AppPageMotion.pop
+              : AppPageMotion.push);
       if (tabSwitch || next == 'inbox') {
         pageTrail.clear();
       } else if (returning) {
@@ -128,12 +136,20 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
           if (l['id'] == currentLetter) l['unread'] = false;
         }
       }
-      if (next == 'penpal-detail') currentPenpal = id ?? currentPenpal;
+      if (next == 'penpal-detail') {
+        if (page == 'penpals' || (id != null && id != currentPenpal)) {
+          penpalHistorySent = false;
+        }
+        currentPenpal = id ?? currentPenpal;
+      }
       if (next == 'penpal-edit') {
         editingId = id;
         editReturnPage = page == 'penpal-detail' ? page : 'penpals';
       }
       if (next == 'compose') {
+        sending = false;
+        sentNoticeVisible = false;
+        sentNoticeTimer?.cancel();
         composeReturnPage =
             page == 'penpal-detail' ||
                 (page == 'read' && readReturnPage == 'penpal-detail')
@@ -161,6 +177,47 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
         ? 'penpal-detail'
         : 'penpals',
   );
+
+  void startSend(String recipient) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      sending = true;
+      if (composeReturnPage == 'penpal-detail') penpalHistorySent = true;
+      sentRecipient = recipient;
+      toastText = null;
+    });
+  }
+
+  void showSentNotice() {
+    setState(() => sentNoticeVisible = true);
+    sentNoticeTimer?.cancel();
+    sentNoticeTimer = Timer(const Duration(milliseconds: 2200), () {
+      if (mounted) setState(() => sentNoticeVisible = false);
+    });
+  }
+
+  void finishSend() {
+    sending = false;
+    go(composeReturnPage, motion: AppPageMotion.none);
+  }
+
+  Future<void> importDemoData() async {
+    if (importingDemo) return;
+    setState(() => importingDemo = true);
+    try {
+      final added = await c.importDemoData();
+      if (!mounted) return;
+      toast(
+        added.penpals + added.letters + added.drafts == 0
+            ? '演示数据已齐全，无需重复添加'
+            : '已补充 ${added.letters} 封信、${added.penpals} 位笔友、${added.drafts} 份草稿',
+      );
+    } catch (_) {
+      if (mounted) toast('演示数据保存失败，请重试');
+    } finally {
+      if (mounted) setState(() => importingDemo = false);
+    }
+  }
 
   void showDrawer(String title, WidgetBuilder builder) {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -210,6 +267,7 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) => PopScope(
     canPop: page == 'inbox' && drawer == null,
     onPopInvokedWithResult: (didPop, result) {
+      if (sending) return;
       if (!didPop) {
         if (drawer != null) {
           closeDrawer();
@@ -261,6 +319,17 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
           ),
         ),
         if (['inbox', 'penpals', 'profile'].contains(page)) navigation(context),
+        if (sentNoticeVisible)
+          Positioned(
+            top: sentNoticeTop(context),
+            left: 24,
+            right: 24,
+            child: IgnorePointer(
+              child: Center(
+                child: PaperPlaneSentNotice(recipient: sentRecipient),
+              ),
+            ),
+          ),
         if (drawer != null)
           Positioned.fill(
             child: Stack(
@@ -377,59 +446,81 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
     };
   }
 
-  Widget view(BuildContext context) => switch (page) {
-    'inbox' => inbox(context),
-    'read' => read(context),
-    'penpals' => penpals(context),
-    'penpal-detail' => penpalDetail(context),
-    'profile' => profile(context),
-    'drafts' => drafts(context),
-    'settings' => settings(context),
-    'compose' => ComposePage(
-      controller: c,
-      initial: compose!,
-      onBack: currentPageAction(() => go(composeReturnPage)),
-      onToast: toast,
-      showDrawer: showDrawer,
-      closeDrawer: closeDrawer,
-      onDrafts: currentPageAction(() => go('drafts')),
-      onSent: currentPageAction(() {
-        go(composeReturnPage);
-        toast('演示信件已发送');
-      }),
-    ),
-    'penpal-edit' => PenpalEditPage(
-      controller: c,
-      id: editingId,
-      onBack: currentPageAction(leavePenpalEdit),
-      onToast: toast,
-      confirm: confirm,
-    ),
-    'bind' => BindPage(
-      controller: c,
-      onBack: currentPageAction(() => go('settings')),
-      onDone: currentPageAction(() {
-        emptyMode = 'emptyNoPenpal';
-        go('inbox');
-        toast('演示账号已保存，请添加笔友');
-      }),
-      onToast: toast,
-      showDrawer: showDrawer,
-    ),
-    _ => inbox(context),
-  };
+  ValueChanged<String> currentPageSendAction() {
+    final visit = pageVisit;
+    return (recipient) {
+      if (mounted && visit == pageVisit) startSend(recipient);
+    };
+  }
+
+  // The prototype's 56 px toast offset includes its 44 px mock status bar.
+  double sentNoticeTop(BuildContext context) =>
+      (56 - MediaQuery.viewPaddingOf(context).top).clamp(12.0, 56.0);
+
+  Widget view(BuildContext context, {String? destination}) =>
+      switch (destination ?? page) {
+        'inbox' => inbox(context),
+        'read' => read(context),
+        'penpals' => penpals(context),
+        'penpal-detail' => penpalDetail(context),
+        'profile' => profile(context),
+        'drafts' => drafts(context),
+        'settings' => settings(context),
+        'compose' => PaperPlaneSendTransition(
+          sending: sending,
+          background: Stack(
+            fit: StackFit.expand,
+            children: [
+              view(context, destination: composeReturnPage),
+              if (composeReturnPage == 'inbox')
+                navigation(context, selected: composeReturnPage),
+            ],
+          ),
+          onNotice: currentPageAction(showSentNotice),
+          onCompleted: currentPageAction(finishSend),
+          child: ComposePage(
+            controller: c,
+            initial: compose!,
+            onBack: currentPageAction(() => go(composeReturnPage)),
+            onToast: toast,
+            showDrawer: showDrawer,
+            closeDrawer: closeDrawer,
+            onDrafts: currentPageAction(() => go('drafts')),
+            onSent: currentPageSendAction(),
+          ),
+        ),
+        'penpal-edit' => PenpalEditPage(
+          controller: c,
+          id: editingId,
+          onBack: currentPageAction(leavePenpalEdit),
+          onToast: toast,
+          confirm: confirm,
+        ),
+        'bind' => BindPage(
+          controller: c,
+          onBack: currentPageAction(() => go('settings')),
+          onDone: currentPageAction(() {
+            emptyMode = 'emptyNoPenpal';
+            go('inbox');
+            toast('演示账号已保存，请添加笔友');
+          }),
+          onToast: toast,
+          showDrawer: showDrawer,
+        ),
+        _ => inbox(context),
+      };
 
   Widget dot(Color color, double size) => Container(
     width: size,
     height: size,
     decoration: BoxDecoration(color: color, shape: BoxShape.circle),
   );
-  Widget navigation(BuildContext context) => Positioned(
+  Widget navigation(BuildContext context, {String? selected}) => Positioned(
     left: 16,
     right: 16,
     bottom: 14,
     child: PastelNavigation(
-      selected: page,
+      selected: selected ?? page,
       onSelected: (id) => go(id),
       destinations: [
         const PastelDestination('inbox', 'mail', '信箱'),

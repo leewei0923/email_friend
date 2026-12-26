@@ -19,6 +19,10 @@ class MailController extends ChangeNotifier {
   Json get sim => state['sim'] as Json;
   List<Json> get penpals => (state['penpals'] as List).cast<Json>();
   List<Json> get letters => (state['letters'] as List).cast<Json>();
+  Iterable<Json> get receivedLetters =>
+      letters.where((letter) => letter['direction'] != 'sent');
+  Iterable<Json> get sentLetters =>
+      letters.where((letter) => letter['direction'] == 'sent');
   List<Json> get drafts => (state['drafts'] as List).cast<Json>();
 
   Future<void> initialize({String? seedJson}) async {
@@ -113,6 +117,74 @@ class MailController extends ChangeNotifier {
   }
 
   Future<void> flush() => _pending;
+
+  /// Add stable demo records without replacing existing mail or preferences.
+  Future<({int penpals, int letters, int drafts})> importDemoData({
+    String? json,
+  }) async {
+    final demo = Json.from(
+      jsonDecode(json ?? await rootBundle.loadString('assets/mock_mail.json'))
+          as Map,
+    );
+    final oldPenpals = penpals;
+    final oldLetters = letters;
+    final oldDrafts = drafts;
+    final knownIds = {
+      for (final row in [...oldPenpals, ...oldLetters, ...oldDrafts]) row['id'],
+    };
+    final addresses = {
+      for (final pal in oldPenpals)
+        for (final email in pal['emails'] as List)
+          email.toString().trim().toLowerCase(),
+    };
+    List<Json> records(String key) =>
+        (demo[key] as List).map((row) => Json.from(row as Map)).toList();
+    final extraPenpals = <Json>[];
+    for (final pal in records('penpals')) {
+      final emails = (pal['emails'] as List).map(
+        (e) => e.toString().trim().toLowerCase(),
+      );
+      if (knownIds.contains(pal['id']) || emails.any(addresses.contains)) {
+        continue;
+      }
+      knownIds.add(pal['id']);
+      addresses.addAll(emails);
+      extraPenpals.add(pal);
+    }
+    final extraLetters = <Json>[];
+    for (final letter in records('letters')) {
+      if (!knownIds.add(letter['id'])) continue;
+      letter[letter['direction'] == 'sent' ? 'fromEmail' : 'toEmail'] =
+          account['email'];
+      extraLetters.add(letter);
+    }
+    final extraDrafts = <Json>[];
+    for (final draft in records('drafts')) {
+      if (knownIds.add(draft['id'])) extraDrafts.add(draft);
+    }
+    final counts = (
+      penpals: extraPenpals.length,
+      letters: extraLetters.length,
+      drafts: extraDrafts.length,
+    );
+    if (counts.penpals + counts.letters + counts.drafts == 0) return counts;
+    state['penpals'] = [...oldPenpals, ...extraPenpals];
+    state['letters'] = [...oldLetters, ...extraLetters]
+      ..sort(
+        (a, b) => (b['fullTime'] as String).compareTo(a['fullTime'] as String),
+      );
+    state['drafts'] = [...oldDrafts, ...extraDrafts];
+    try {
+      await save();
+    } catch (_) {
+      state['penpals'] = oldPenpals;
+      state['letters'] = oldLetters;
+      state['drafts'] = oldDrafts;
+      rethrow;
+    }
+    notifyListeners();
+    return counts;
+  }
 
   Future<void> deleteDraft(String id) async {
     final removed = drafts.where((d) => d['id'] == id).firstOrNull;

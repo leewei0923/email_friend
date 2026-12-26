@@ -1,7 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/scheduler.dart';
 
-enum AppPageMotion { tabs, push, pop, present, dismiss }
+enum AppPageMotion { tabs, push, pop, present, dismiss, none }
 
 /// Cupertino navigation over the app's existing, stationary paper canvas.
 class ApplePageSwitcher extends StatefulWidget {
@@ -94,7 +94,7 @@ class _ApplePageSwitcherState extends State<ApplePageSwitcher>
     _controller.duration = _singlePage
         ? Duration(milliseconds: interrupted ? 120 : 160)
         : _navigationDuration;
-    if (_skipAnimation) {
+    if (_skipAnimation || _motion == AppPageMotion.none) {
       _completeImmediately();
     } else if (_reversing) {
       _controller.reverse(from: 1);

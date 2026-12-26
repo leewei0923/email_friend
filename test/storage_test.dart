@@ -22,7 +22,12 @@ void main() {
       try {
         await store.commit({
           'letters': [
-            {'id': 'l1', 'body': '长信\n${'正文' * 100000}'},
+            {
+              'id': 'l1',
+              'body': '长信\n${'正文' * 100000}',
+              'direction': 'sent',
+              'toEmail': 'penpal@example.com',
+            },
           ],
         }, {});
         await store.putBlob('attachment', Uint8List.fromList([0, 1, 127, 255]));
@@ -32,6 +37,7 @@ void main() {
           (await store.readAll())['letters']!.single['body'],
           startsWith('长信\n正文'),
         );
+        expect((await store.readAll())['letters']!.single['direction'], 'sent');
         expect((await store.getBlob('attachment'))!.toList(), [0, 1, 127, 255]);
         expect(await store.blobSize(), 4);
         await store.commit({}, {
