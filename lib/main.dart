@@ -52,8 +52,12 @@ class _MyAppState extends State<MyApp> {
       useMaterial3: true,
       fontFamily: 'Microsoft YaHei',
       fontFamilyFallback: const ['PingFang SC', 'Noto Sans SC', 'sans-serif'],
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF3E78A8)),
-      scaffoldBackgroundColor: const Color(0xFFF6F7F9),
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: const Color(0xFF333333),
+        dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
+        surface: Colors.white,
+      ),
+      scaffoldBackgroundColor: Colors.white,
     ),
     home: FutureBuilder<MailController>(
       future: ready,

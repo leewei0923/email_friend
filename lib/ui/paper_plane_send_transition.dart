@@ -110,7 +110,7 @@ class _PaperPlaneSendTransitionState extends State<PaperPlaneSendTransition>
                       opacity: viewFade,
                       child: ColoredBox(
                         color: widget.sending
-                            ? const Color(0xFFFFFDF9)
+                            ? Colors.white
                             : Colors.transparent,
                         child: child,
                       ),

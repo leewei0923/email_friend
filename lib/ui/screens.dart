@@ -30,33 +30,29 @@ extension _MailScreens on _MailAppState {
           ),
         ),
         IconSquare('refresh', onTap: triggerSync, label: '刷新同步'),
-        const SizedBox(width: 8),
-        SizedBox(
-          height: 32,
-          child: ActionButton(
-            '写信',
-            icon: 'pen',
-            kind: 'primary',
-            small: true,
-            onTap: () => go('compose'),
-          ),
-        ),
       ],
     ),
   );
 
-  Widget letterRow(BuildContext context, Json l, VoidCallback onTap) =>
-      MailListRow(
-        key: ValueKey(l['id']),
-        sender: l['fromName'] as String,
-        subject: l['subject'] as String,
-        preview: l['preview'] as String,
-        time: l['time'] as String,
-        unread: l['unread'] == true,
-        starred: l['starred'] == true,
-        needsReply: l['needsReply'] == true || l['tag'] == '需回复',
-        onTap: onTap,
-      );
+  Widget letterRow(
+    BuildContext context,
+    Json l,
+    VoidCallback onTap, {
+    bool quickActions = false,
+  }) => Builder(
+    key: ValueKey(l['id']),
+    builder: (rowContext) => MailListRow(
+      sender: l['fromName'] as String,
+      subject: l['subject'] as String,
+      preview: l['preview'] as String,
+      time: l['time'] as String,
+      unread: l['unread'] == true,
+      starred: l['starred'] == true,
+      needsReply: l['needsReply'] == true || l['tag'] == '需回复',
+      onTap: onTap,
+      onLongPress: quickActions ? () => openQuickMenu(rowContext, l) : null,
+    ),
+  );
 
   Widget inbox(BuildContext context) => Column(
     children: [
@@ -98,7 +94,7 @@ extension _MailScreens on _MailAppState {
                   onTap: () => go('penpal-edit'),
                 ),
               ])
-            : emptyMode == 'emptyNoLetters' || c.receivedLetters.isEmpty
+            : emptyMode == 'emptyNoLetters' || c.inboxLetters.isEmpty
             ? empty(context, '暂无白名单来信', '白名单过滤已开启，目前没有新的往来信件。', [
                 ActionButton(
                   '写一封信',
@@ -125,12 +121,13 @@ extension _MailScreens on _MailAppState {
                 ),
               )
             : columnGap(
-                c.receivedLetters
+                c.inboxLetters
                     .map(
                       (l) => letterRow(
                         context,
                         l,
                         () => go('read', id: l['id'] as String),
+                        quickActions: true,
                       ),
                     )
                     .toList(),
@@ -202,13 +199,18 @@ extension _MailScreens on _MailAppState {
       c.changed();
       // Sync remains a demo: report pending unread mail, never invent arrivals.
       // A completed background refresh must not interrupt another page or form.
-      if (page != 'inbox' || pageVisit != visit || drawer != null) return;
+      if (page != 'inbox' ||
+          pageVisit != visit ||
+          drawer != null ||
+          quickMail != null) {
+        return;
+      }
       if (c.account['authExpired'] == true) {
         toast('邮箱授权已失效，请重新连接');
         return;
       }
       final unreadIds = emptyMode == 'normal'
-          ? c.receivedLetters
+          ? c.inboxLetters
                 .where((letter) => letter['unread'] == true)
                 .map((letter) => letter['id'] as String)
                 .toList()
@@ -863,59 +865,6 @@ extension _MailScreens on _MailAppState {
               ),
             ),
             Panel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    '配色氛围',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      for (var i = 0; i < palettes.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 8),
-                        Expanded(
-                          child: Panel(
-                            onTap: () => setTheme(palettes[i]),
-                            radius: 10,
-                            seed: 53 + i,
-                            highlight: p.id == palettes[i].id,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 7,
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                dot(palettes[i].dot, 9),
-                                const SizedBox(width: 4),
-                                Flexible(
-                                  child: Text(
-                                    palettes[i].name,
-                                    maxLines: 1,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: p.id == palettes[i].id
-                                          ? p.accent
-                                          : p.ink,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            Panel(
               onTap: () => go('drafts'),
               child: Row(
                 children: [
@@ -933,6 +882,7 @@ extension _MailScreens on _MailAppState {
                 ],
               ),
             ),
+            menu('归档与移出', () => go('organized')),
             menu('邮箱账号与同步设置', () => go('settings')),
             menu('重新绑定 / 切换账号', () => go('bind')),
           ]),
@@ -950,6 +900,67 @@ extension _MailScreens on _MailAppState {
       ],
     ),
   );
+
+  Widget organizedLetters(BuildContext context) {
+    final folder = showRemovedLetters ? 'removed' : 'archived';
+    final letters = c.receivedLetters
+        .where((l) => l['localFolder'] == folder)
+        .toList();
+    return Column(
+      children: [
+        SubHeader(title: '归档与移出', onBack: () => go('profile')),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              ActionButton(
+                '已归档',
+                kind: showRemovedLetters ? 'soft' : 'primary',
+                onTap: () => change(() => showRemovedLetters = false),
+              ),
+              const SizedBox(width: 8),
+              ActionButton(
+                '已移出',
+                kind: showRemovedLetters ? 'primary' : 'soft',
+                onTap: () => change(() => showRemovedLetters = true),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '仅整理本机信件，长按可放回信箱。',
+              style: TextStyle(fontSize: 12, height: 1.5, color: p.secondary),
+            ),
+          ),
+        ),
+        PageScroll(
+          noTab: true,
+          child: letters.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 64),
+                  child: Text(
+                    showRemovedLetters ? '还没有移出的信件' : '还没有归档的信件',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, color: p.muted),
+                  ),
+                )
+              : columnGap([
+                  for (final l in letters)
+                    letterRow(
+                      context,
+                      l,
+                      () => go('read', id: l['id'] as String),
+                      quickActions: true,
+                    ),
+                ], 4),
+        ),
+      ],
+    );
+  }
 
   Widget drafts(BuildContext context) => Column(
     children: [

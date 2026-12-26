@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'design.dart';
 
-const _paper = Color(0xFFFDFCFB);
+const _paper = Colors.white;
 
 /// Variant A from the supplied prototype: drop, rebound, then gently float.
 class ReceivedLettersPrompt extends StatefulWidget {

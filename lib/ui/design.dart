@@ -8,7 +8,7 @@ import 'hand_drawn.dart';
 export 'pastel.dart';
 export 'hand_drawn.dart';
 
-const canvasColor = Color(0xFFF6F7F9);
+const canvasColor = Colors.white;
 const danger = Color(0xFFC25353);
 const warn = Color(0xFFB27B2F);
 const okay = Color(0xFF3B8269);
@@ -34,54 +34,24 @@ class MailPalette {
   final List<Color> base, glows;
   final List<Offset> centers;
   final List<double> stops;
-  Color get tint => accent.withValues(alpha: id == 'apricot' ? .12 : .11);
+  Color get tint => accent.withValues(alpha: .11);
 }
 
 const palettes = [
   MailPalette(
-    'sky',
-    '晴光蓝青',
-    'A · 晴光蓝青',
-    Color(0xFF1E2B38),
-    Color(0xFF5E7082),
-    Color(0xFF8B9AAA),
-    Color(0xFF3E78A8),
-    Color(0xFF4F8AB8),
-    Color(0xFF6AA6D4),
-    [Color(0xFFF5FAFF), Color(0xFFEDF6FF), Color(0xFFF3FBF8)],
-    [Color(0xFFDCEEFF), Color(0xFFD9F5EC), Color(0xFFE6ECFF)],
-    [Offset(.12, .10), Offset(.88, .20), Offset(.75, .88)],
-    [.52, .48, .52],
-  ),
-  MailPalette(
-    'apricot',
-    '晨露杏桃',
-    'B · 晨露杏桃',
-    Color(0xFF332522),
-    Color(0xFF7A635D),
-    Color(0xFFA58F89),
-    Color(0xFFC46E5A),
-    Color(0xFFCC7A67),
-    Color(0xFFE29785),
-    [Color(0xFFFFFAF6), Color(0xFFFFF3EC), Color(0xFFFDF4F6)],
-    [Color(0xFFFFE5D4), Color(0xFFFDE1EA), Color(0xFFFFF0DF)],
-    [Offset(.14, .12), Offset(.88, .18), Offset(.60, .88)],
-    [.50, .48, .54],
-  ),
-  MailPalette(
-    'mint',
-    '青提薄雾',
-    'C · 青提薄雾',
-    Color(0xFF1F3029),
-    Color(0xFF5A7067),
-    Color(0xFF889B93),
-    Color(0xFF43856F),
-    Color(0xFF4F917B),
-    Color(0xFF6FB09A),
-    [Color(0xFFF5FCF8), Color(0xFFEDF8F3), Color(0xFFF4F2FC)],
-    [Color(0xFFD7F3E5), Color(0xFFE8E4FC), Color(0xFFE5F6F1)],
-    [Offset(.10, .14), Offset(.86, .24), Offset(.70, .90)],
-    [.50, .48, .54],
+    'white',
+    '纯白',
+    '纯白',
+    Color(0xFF222222),
+    Color(0xFF666666),
+    Color(0xFF999999),
+    Color(0xFF333333),
+    Color(0xFF555555),
+    Color(0xFF777777),
+    [Colors.white, Colors.white, Colors.white],
+    [Colors.transparent, Colors.transparent, Colors.transparent],
+    [Offset.zero, Offset.zero, Offset.zero],
+    [.5, .5, .5],
   ),
 ];
 
@@ -99,62 +69,16 @@ extension PaletteContext on BuildContext {
 }
 
 class PastelCanvasPainter extends CustomPainter {
-  PastelCanvasPainter(this.palette, {this.pixelRatio = 1});
+  PastelCanvasPainter(this.palette);
   final MailPalette palette;
-  final double pixelRatio;
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = LinearGradient(
-          begin: const Alignment(-.26, -1),
-          end: const Alignment(.26, 1),
-          colors: [
-            for (final color in palette.base)
-              Color.lerp(color, PastelStyle.paper, .35)!,
-          ],
-          stops: const [0, .46, 1],
-        ).createShader(rect),
-    );
-    for (var i = 2; i >= 0; i--) {
-      final point = Offset(
-        palette.centers[i].dx * size.width,
-        palette.centers[i].dy * size.height,
-      );
-      final radius =
-          math.sqrt(
-            math.pow(math.max(point.dx, size.width - point.dx), 2) +
-                math.pow(math.max(point.dy, size.height - point.dy), 2),
-          ) *
-          palette.stops[i];
-      canvas.drawRect(
-        rect,
-        Paint()
-          ..shader = RadialGradient(
-            colors: [palette.glows[i], palette.glows[i].withValues(alpha: 0)],
-          ).createShader(Rect.fromCircle(center: point, radius: radius)),
-      );
-    }
-    PastelGrainPainter(
-      seed: 41,
-      strength: .13,
-      ink: palette.accent,
-      wax: true,
-      pixelRatio: pixelRatio,
-    ).paint(canvas, size);
-    PastelGrainPainter(
-      seed: 73,
-      strength: .32,
-      ink: PastelStyle.paper,
-      pixelRatio: pixelRatio,
-    ).paint(canvas, size);
+    canvas.drawRect(Offset.zero & size, Paint()..color = palette.base[1]);
   }
 
   @override
   bool shouldRepaint(PastelCanvasPainter oldDelegate) =>
-      palette != oldDelegate.palette || pixelRatio != oldDelegate.pixelRatio;
+      palette != oldDelegate.palette;
 }
 
 class PhoneSurface extends StatelessWidget {
@@ -169,13 +93,7 @@ class PhoneSurface extends StatelessWidget {
       children: [
         Positioned.fill(
           child: RepaintBoundary(
-            child: CustomPaint(
-              isComplex: true,
-              painter: PastelCanvasPainter(
-                palette,
-                pixelRatio: View.of(context).devicePixelRatio,
-              ),
-            ),
+            child: CustomPaint(painter: PastelCanvasPainter(palette)),
           ),
         ),
         Material(
@@ -210,10 +128,10 @@ class LineIcon extends StatelessWidget {
     'assets/icons/$name.svg',
     width: size,
     height: size,
-    // Preserve the pastel pigments unless a control needs a foreground tint.
-    colorFilter: color == null
-        ? null
-        : ColorFilter.mode(color!, BlendMode.srcIn),
+    colorFilter: ColorFilter.mode(
+      color ?? context.palette.ink,
+      BlendMode.srcIn,
+    ),
   );
 }
 
@@ -863,10 +781,7 @@ class PaperSheet extends StatelessWidget {
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(radius),
     child: CustomPaint(
-      painter: PastelCanvasPainter(
-        context.palette,
-        pixelRatio: View.of(context).devicePixelRatio,
-      ),
+      painter: PastelCanvasPainter(context.palette),
       child: Material(
         type: MaterialType.transparency,
         textStyle: DefaultTextStyle.of(context).style,

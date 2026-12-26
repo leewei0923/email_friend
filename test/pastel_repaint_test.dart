@@ -63,7 +63,7 @@ void main() {
         counter.paints,
         initial,
         reason:
-            'Input, cursor and loading animation must not repaint the grain',
+            'Input, cursor and loading animation must not repaint the backdrop',
       );
       expect(controller.text, '信件');
       expect(tester.takeException(), isNull);

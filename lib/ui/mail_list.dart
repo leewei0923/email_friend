@@ -11,6 +11,7 @@ class MailListRow extends StatelessWidget {
     required this.preview,
     required this.time,
     required this.onTap,
+    this.onLongPress,
     this.unread = false,
     this.starred = false,
     this.needsReply = false,
@@ -18,6 +19,7 @@ class MailListRow extends StatelessWidget {
 
   final String sender, subject, preview, time;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
   final bool unread, starred, needsReply;
 
   @override
@@ -26,10 +28,13 @@ class MailListRow extends StatelessWidget {
     return Semantics(
       button: true,
       value: unread ? '未读' : '已读',
+      hint: onLongPress == null ? null : '长按显示快捷操作',
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
           onTap: onTap,
+          onLongPress: onLongPress,
+          onSecondaryTap: onLongPress,
           borderRadius: BorderRadius.circular(16),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),

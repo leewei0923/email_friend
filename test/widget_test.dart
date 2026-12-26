@@ -14,10 +14,12 @@ Finder get letterBody => find.byWidgetPredicate(
 Future<MailController> boot(
   WidgetTester tester, {
   bool legacyCompare = false,
+  String? storedTheme,
 }) async {
   final c = MailController(MemoryStore());
   await c.initialize(seedJson: File('assets/seed.json').readAsStringSync());
   if (legacyCompare) c.state['viewMode'] = 'compare';
+  if (storedTheme != null) c.state['theme'] = storedTheme;
   await tester.pumpWidget(MyApp(controller: c));
   await tester.pumpAndSettle();
   return c;
@@ -25,12 +27,16 @@ Future<MailController> boot(
 
 void main() {
   testWidgets(
-    'launch shows one inbox even with a stored comparison preference',
+    'launch uses white even with stored color and comparison preferences',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1280, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      await boot(tester, legacyCompare: true);
+      await boot(tester, legacyCompare: true, storedTheme: 'mint');
       expect(find.byType(PhoneSurface), findsOneWidget);
+      expect(
+        tester.widget<PhoneSurface>(find.byType(PhoneSurface)).palette.id,
+        'white',
+      );
       expect(find.text('陈默'), findsOneWidget);
       expect(find.text('三色对比'), findsNothing);
       expect(find.text('完整体验'), findsNothing);
@@ -74,9 +80,9 @@ void main() {
       expect(c.penpals.any((p) => p['name'] == '新笔友'), true);
       await tester.tap(navigationTab('我的'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('青提薄雾'));
-      await tester.pumpAndSettle();
-      expect(c.state['theme'], 'mint');
+      expect(find.text('配色氛围'), findsNothing);
+      expect(find.text('青提薄雾'), findsNothing);
+      expect(find.text('草稿箱'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),

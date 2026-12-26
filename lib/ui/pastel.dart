@@ -6,10 +6,10 @@ import 'package:flutter/material.dart';
 
 /// Shared material settings for paper, wax pigment and handmade edges.
 abstract final class PastelStyle {
-  static const paper = Color(0xFFFCF9F2);
+  static const paper = Colors.white;
   static const paperEdge = .65;
   static const waxEdge = 1.05;
-  static const paperGrain = .035;
+  static const paperGrain = 0.0;
   static const waxGrain = .24;
 }
 

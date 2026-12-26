@@ -141,7 +141,7 @@ void main() {
           final r = bytes!.getUint8(offset);
           final g = bytes.getUint8(offset + 1);
           final b = bytes.getUint8(offset + 2);
-          if (b - r > 60 && g - r > 25) count++;
+          if (r < 130 && g < 130 && b < 130) count++;
         }
       }
       image.dispose();

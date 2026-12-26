@@ -21,6 +21,9 @@ class MailController extends ChangeNotifier {
   List<Json> get letters => (state['letters'] as List).cast<Json>();
   Iterable<Json> get receivedLetters =>
       letters.where((letter) => letter['direction'] != 'sent');
+  Iterable<Json> get inboxLetters => receivedLetters.where(
+    (letter) => !['archived', 'removed'].contains(letter['localFolder']),
+  );
   Iterable<Json> get sentLetters =>
       letters.where((letter) => letter['direction'] == 'sent');
   List<Json> get drafts => (state['drafts'] as List).cast<Json>();
@@ -117,6 +120,28 @@ class MailController extends ChangeNotifier {
   }
 
   Future<void> flush() => _pending;
+
+  /// Persist local mail actions without dropping the message or attachments.
+  /// Return the previous fields so an undo changes only the affected values.
+  Future<Json> updateLetter(String id, Json fields) async {
+    final letter = letters.where((letter) => letter['id'] == id).firstOrNull;
+    if (letter == null) throw StateError('Letter no longer exists');
+    final before = <String, dynamic>{
+      for (final key in fields.keys) key: letter[key],
+    };
+    letter.addAll(fields);
+    try {
+      await save();
+    } catch (_) {
+      for (final key in fields.keys) {
+        if (letter[key] == fields[key]) letter[key] = before[key];
+      }
+      notifyListeners();
+      rethrow;
+    }
+    notifyListeners();
+    return before;
+  }
 
   /// Add stable demo records without replacing existing mail or preferences.
   Future<({int penpals, int letters, int drafts})> importDemoData({

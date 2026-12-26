@@ -13,6 +13,7 @@ import 'mail_list.dart';
 import 'apple_page_transition.dart';
 import 'paper_plane_send_transition.dart';
 import 'received_letters_prompt.dart';
+import 'paper_overlays.dart';
 
 part 'screens.dart';
 
@@ -43,15 +44,17 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
   bool receivedNoticeVisible = false;
   WidgetBuilder? drawer;
   String drawerTitle = '';
-  Timer? toastTimer, syncTimer, sentNoticeTimer;
+  bool drawerIsConfirmation = false;
+  final phoneKey = GlobalKey();
+  ({Json letter, Rect anchor})? quickMail;
+  ({String id, Json before, String message})? undoMail;
+  bool mailActionBusy = false, undoBusy = false, showRemovedLetters = false;
+  Timer? toastTimer, syncTimer, sentNoticeTimer, undoTimer;
   final pageTrail = <String>[];
   AppPageMotion pageMotion = AppPageMotion.push;
   int pageVisit = 0;
   final searchController = TextEditingController();
-  MailPalette get p => palettes.firstWhere(
-    (x) => x.id == c.state['theme'],
-    orElse: () => palettes.first,
-  );
+  MailPalette get p => palettes.first;
   @override
   void initState() {
     super.initState();
@@ -80,6 +83,7 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
     toastTimer?.cancel();
     syncTimer?.cancel();
     sentNoticeTimer?.cancel();
+    undoTimer?.cancel();
     searchController.dispose();
     super.dispose();
   }
@@ -90,11 +94,6 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
     toastTimer = Timer(const Duration(milliseconds: 2200), () {
       if (mounted) setState(() => toastText = null);
     });
-  }
-
-  void setTheme(MailPalette palette) {
-    c.state['theme'] = palette.id;
-    c.changed();
   }
 
   void go(String next, {String? id, Json? draft, AppPageMotion? motion}) {
@@ -125,6 +124,7 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
         pageTrail.add(page);
       }
       drawer = null;
+      quickMail = null;
       receivedNoticeIds = [];
       receivedNoticeVisible = false;
       if (next == 'inbox' &&
@@ -133,7 +133,9 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
         emptyMode = 'normal';
       }
       if (next == 'read') {
-        readReturnPage = page == 'penpal-detail' ? page : 'inbox';
+        readReturnPage = ['penpal-detail', 'organized'].contains(page)
+            ? page
+            : 'inbox';
         currentLetter = id ?? currentLetter;
         raw = false;
         headerOpen = false;
@@ -156,9 +158,10 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
         sentNoticeVisible = false;
         sentNoticeTimer?.cancel();
         composeReturnPage =
-            page == 'penpal-detail' ||
-                (page == 'read' && readReturnPage == 'penpal-detail')
-            ? 'penpal-detail'
+            ['penpal-detail', 'organized'].contains(page) ||
+                (page == 'read' &&
+                    ['penpal-detail', 'organized'].contains(readReturnPage))
+            ? (page == 'read' ? readReturnPage : page)
             : 'inbox';
         compose =
             draft ??
@@ -229,6 +232,8 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
     setState(() {
       drawerTitle = title;
       drawer = builder;
+      drawerIsConfirmation = false;
+      quickMail = null;
     });
   }
 
@@ -239,7 +244,7 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
   });
 
   void openFirstReceivedLetter() {
-    final first = c.receivedLetters
+    final first = c.inboxLetters
         .where(
           (letter) =>
               receivedNoticeIds.contains(letter['id']) &&
@@ -262,39 +267,169 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
   }) {
     showDrawer(
       title,
-      (context) => columnGap([
-        Text(
-          description,
-          style: TextStyle(fontSize: 13.5, color: p.secondary, height: 1.7),
-        ),
-        const SizedBox(height: 4),
-        Row(
-          children: [
-            Expanded(child: ActionButton('取消', onTap: closeDrawer)),
-            const SizedBox(width: 10),
-            Expanded(
-              child: ActionButton(
-                ok,
-                kind: destructive ? 'danger' : 'primary',
-                onTap: () {
-                  closeDrawer();
-                  action();
-                },
-              ),
-            ),
-          ],
-        ),
-      ]),
+      (context) => FoldConfirmationCard(
+        title: title,
+        description: description,
+        destructive: destructive,
+        confirmLabel: ok,
+        onCancel: closeDrawer,
+        onConfirm: () {
+          closeDrawer();
+          action();
+        },
+      ),
     );
+    drawerIsConfirmation = true;
+  }
+
+  void openQuickMenu(BuildContext rowContext, Json letter) {
+    if (mailActionBusy || undoBusy || drawer != null || receivedNoticeVisible) {
+      return;
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    final row = rowContext.findRenderObject()! as RenderBox;
+    final phone = phoneKey.currentContext!.findRenderObject()! as RenderBox;
+    setState(
+      () => quickMail = (
+        letter: letter,
+        anchor: row.localToGlobal(Offset.zero, ancestor: phone) & row.size,
+      ),
+    );
+  }
+
+  void closeQuickMenu() => setState(() => quickMail = null);
+
+  Future<void> changeLetter(
+    Json letter,
+    Json fields,
+    String message, {
+    bool withUndo = false,
+  }) async {
+    if (mailActionBusy || undoBusy) return;
+    setState(() => mailActionBusy = true);
+    try {
+      final before = await c.updateLetter(letter['id'] as String, fields);
+      if (!mounted) return;
+      if (withUndo) {
+        undoTimer?.cancel();
+        setState(
+          () => undoMail = (
+            id: letter['id'] as String,
+            before: before,
+            message: message,
+          ),
+        );
+        startUndoTimer();
+      } else {
+        toast(message);
+      }
+    } catch (_) {
+      if (mounted) toast('操作保存失败，信件保持原样，请重试');
+    } finally {
+      if (mounted) setState(() => mailActionBusy = false);
+    }
+  }
+
+  void startUndoTimer() {
+    undoTimer?.cancel();
+    undoTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => undoMail = null);
+    });
+  }
+
+  Future<void> undoLetterAction() async {
+    final undo = undoMail;
+    if (undo == null || undoBusy || mailActionBusy) return;
+    undoTimer?.cancel();
+    setState(() => undoBusy = true);
+    try {
+      await c.updateLetter(undo.id, undo.before);
+      if (!mounted) return;
+      setState(() => undoMail = null);
+      toast('已撤销');
+    } catch (_) {
+      if (!mounted) return;
+      toast('撤销保存失败，请重试');
+      startUndoTimer();
+    } finally {
+      if (mounted) setState(() => undoBusy = false);
+    }
+  }
+
+  void quickMailAction(String action) {
+    final letter = quickMail?.letter;
+    if (letter == null) return;
+    closeQuickMenu();
+    switch (action) {
+      case 'read':
+        final unread = letter['unread'] != true;
+        unawaited(
+          changeLetter(letter, {'unread': unread}, unread ? '已标为未读' : '已标为已读'),
+        );
+      case 'reply':
+        go(
+          'compose',
+          draft: {
+            'id': null,
+            'toEmail': letter['fromEmail'],
+            'toName': letter['fromName'],
+            'subject':
+                'Re: ${(letter['subject'] as String).replaceFirst(RegExp(r'^Re:\s*'), '')}',
+            'body': '',
+            'attachments': <Json>[],
+          },
+        );
+      case 'star':
+        final starred = letter['starred'] != true;
+        unawaited(
+          changeLetter(letter, {
+            'starred': starred,
+          }, starred ? '已添加星标' : '已取消星标'),
+        );
+      case 'archive':
+        unawaited(
+          changeLetter(
+            letter,
+            {'localFolder': 'archived'},
+            '已归档这封信',
+            withUndo: true,
+          ),
+        );
+      case 'restore':
+        unawaited(
+          changeLetter(letter, {'localFolder': null}, '已放回信箱', withUndo: true),
+        );
+      case 'remove':
+        confirm(
+          '移出这封信？',
+          '将《${letter['subject']}》移出本机信箱。之后可在“我的 · 归档与移出”找回；邮箱原邮件和笔友仍会保留。',
+          () => unawaited(
+            changeLetter(
+              letter,
+              {'localFolder': 'removed'},
+              '已移出这封信',
+              withUndo: true,
+            ),
+          ),
+          destructive: true,
+          ok: '移出',
+        );
+    }
   }
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: page == 'inbox' && drawer == null && !receivedNoticeVisible,
+    canPop:
+        page == 'inbox' &&
+        drawer == null &&
+        quickMail == null &&
+        !receivedNoticeVisible,
     onPopInvokedWithResult: (didPop, result) {
       if (sending) return;
       if (!didPop) {
-        if (receivedNoticeVisible) {
+        if (quickMail != null) {
+          closeQuickMenu();
+        } else if (receivedNoticeVisible) {
           closeReceivedNotice();
         } else if (drawer != null) {
           closeDrawer();
@@ -328,10 +463,12 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
 
   Widget phone() => Builder(
     builder: (context) => Stack(
+      key: phoneKey,
       children: [
         Positioned.fill(
           child: ExcludeFocus(
-            excluding: receivedNoticeVisible,
+            excluding:
+                receivedNoticeVisible || drawer != null || quickMail != null,
             child: ApplePageSwitcher(
               pageKey: (
                 page,
@@ -360,60 +497,111 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
               ),
             ),
           ),
-        if (drawer != null)
+        if (quickMail case final menu?)
           Positioned.fill(
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: GestureDetector(
-                    onTap: closeDrawer,
-                    child: const ColoredBox(color: Color(0x471E2B38)),
-                  ),
+            child: MailQuickMenu(
+              anchor: menu.anchor,
+              letter: letterRow(context, menu.letter, () {}),
+              actions: [
+                MailQuickAction(
+                  'read',
+                  menu.letter['unread'] == true ? '已读' : '未读',
+                  Icons.done_rounded,
                 ),
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: FractionallySizedBox(
-                    widthFactor: 1,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: MediaQuery.sizeOf(context).height * .72,
-                      ),
-                      child: PaperSheet(
-                        radius: 22,
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      drawerTitle,
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                  IconSquare(
-                                    'close',
-                                    onTap: closeDrawer,
-                                    label: '关闭',
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              drawer!(context),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
+                MailQuickAction(
+                  'reply',
+                  '回信',
+                  Icons.reply_rounded,
+                  color: p.accent,
+                ),
+                MailQuickAction(
+                  'star',
+                  menu.letter['starred'] == true ? '取消星标' : '星标',
+                  menu.letter['starred'] == true
+                      ? Icons.star_rounded
+                      : Icons.star_border_rounded,
+                  color: menu.letter['starred'] == true ? p.accent : null,
+                ),
+                if (menu.letter['localFolder'] == 'archived' ||
+                    menu.letter['localFolder'] == 'removed')
+                  const MailQuickAction(
+                    'restore',
+                    '放回信箱',
+                    Icons.unarchive_outlined,
+                  )
+                else
+                  const MailQuickAction(
+                    'archive',
+                    '归档',
+                    Icons.archive_outlined,
                   ),
+                const MailQuickAction(
+                  'remove',
+                  '移出',
+                  Icons.remove_circle_outline_rounded,
+                  color: danger,
                 ),
               ],
+              onSelected: quickMailAction,
+              onDismiss: closeQuickMenu,
+            ),
+          ),
+        Positioned.fill(
+          child: PaperModalHost(
+            title: drawerTitle,
+            identity: drawer,
+            onDismiss: closeDrawer,
+            child: drawer == null
+                ? null
+                : drawerIsConfirmation
+                ? drawer!(context)
+                : Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                drawerTitle,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            IconSquare(
+                              'close',
+                              onTap: closeDrawer,
+                              label: '关闭',
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        drawer!(context),
+                      ],
+                    ),
+                  ),
+          ),
+        ),
+        if (undoMail case final undo?)
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 24,
+            child: Visibility(
+              visible:
+                  drawer == null && quickMail == null && !receivedNoticeVisible,
+              maintainState: true,
+              maintainAnimation: true,
+              child: MailUndoNotice(
+                key: ValueKey(undo),
+                message: undo.message,
+                onUndo: () => unawaited(undoLetterAction()),
+                busy: undoBusy,
+              ),
             ),
           ),
         if (receivedNoticeVisible)
@@ -503,6 +691,7 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
         'penpal-detail' => penpalDetail(context),
         'profile' => profile(context),
         'drafts' => drafts(context),
+        'organized' => organizedLetters(context),
         'settings' => settings(context),
         'compose' => PaperPlaneSendTransition(
           sending: sending,
@@ -558,18 +747,31 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
     right: 16,
     bottom: 14,
     child: ExcludeFocus(
-      excluding: receivedNoticeVisible,
-      child: PastelNavigation(
-        selected: selected ?? page,
-        onSelected: (id) => go(id),
-        destinations: [
-          const PastelDestination('inbox', 'mail', '信箱'),
-          const PastelDestination('penpals', 'penpals', '笔友'),
-          PastelDestination(
-            'profile',
-            'me',
-            '我的',
-            badge: c.drafts.any((d) => d['status'] != 'draft'),
+      excluding: receivedNoticeVisible || drawer != null || quickMail != null,
+      child: Row(
+        children: [
+          Expanded(
+            child: PastelNavigation(
+              selected: selected ?? page,
+              onSelected: (id) => go(id),
+              destinations: [
+                const PastelDestination('inbox', 'mail', '信箱'),
+                const PastelDestination('penpals', 'penpals', '笔友'),
+                PastelDestination(
+                  'profile',
+                  'me',
+                  '我的',
+                  badge: c.drafts.any((d) => d['status'] != 'draft'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          ActionButton(
+            '写信',
+            icon: 'pen',
+            kind: 'primary',
+            onTap: () => go('compose'),
           ),
         ],
       ),
