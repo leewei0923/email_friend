@@ -9,7 +9,8 @@ import '../data/capacity.dart';
 import '../data/storage.dart';
 import 'design.dart';
 import 'editors.dart';
-import 'paper_slip.dart';
+import 'mail_list.dart';
+import 'apple_page_transition.dart';
 
 part 'screens.dart';
 
@@ -36,8 +37,7 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
   String drawerTitle = '';
   Timer? toastTimer, syncTimer;
   final pageTrail = <String>[];
-  PaperSlipMotion pageMotion = PaperSlipMotion.forward;
-  int pageDirection = 1;
+  AppPageMotion pageMotion = AppPageMotion.push;
   int pageVisit = 0;
   final searchController = TextEditingController();
   MailPalette get p => palettes.firstWhere(
@@ -97,18 +97,15 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
       final tabSwitch = tabs.contains(page) && tabs.contains(next);
       final returnIndex = pageTrail.lastIndexOf(next);
       final returning = returnIndex >= 0;
-      pageDirection = tabSwitch && tabs.indexOf(next) < tabs.indexOf(page)
-          ? -1
-          : 1;
       pageMotion = tabSwitch
-          ? PaperSlipMotion.tabs
+          ? AppPageMotion.tabs
           : next == 'compose'
-          ? PaperSlipMotion.compose
+          ? AppPageMotion.present
           : page == 'compose'
-          ? PaperSlipMotion.dismissCompose
+          ? AppPageMotion.dismiss
           : returning
-          ? PaperSlipMotion.backward
-          : PaperSlipMotion.forward;
+          ? AppPageMotion.pop
+          : AppPageMotion.push;
       if (tabSwitch || next == 'inbox') {
         pageTrail.clear();
       } else if (returning) {
@@ -248,7 +245,7 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
     builder: (context) => Stack(
       children: [
         Positioned.fill(
-          child: PaperSlipSwitcher(
+          child: ApplePageSwitcher(
             pageKey: (
               page,
               switch (page) {
@@ -260,7 +257,6 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
               },
             ),
             motion: pageMotion,
-            direction: pageDirection,
             child: view(context),
           ),
         ),
@@ -327,7 +323,8 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
             right: 12,
             bottom: 80,
             child: Panel(
-              color: const Color(0xFFFFEEEE),
+              highlight: true,
+              highlightColor: danger,
               child: Column(
                 children: [
                   Text(

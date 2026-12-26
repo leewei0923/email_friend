@@ -45,49 +45,18 @@ extension _MailScreens on _MailAppState {
     ),
   );
 
-  Widget letterCard(BuildContext context, Json l, VoidCallback onTap) => Panel(
-    seed: pastelSeed(l['id'] as String),
-    onTap: onTap,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            if (l['unread'] == true) ...[
-              dot(context.palette.accent, 5.5),
-              const SizedBox(width: 7),
-            ],
-            Expanded(
-              child: Text(
-                l['fromName'] as String,
-                style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: l['unread'] == true
-                      ? FontWeight.w600
-                      : FontWeight.w500,
-                ),
-              ),
-            ),
-            Text(
-              l['time'] as String,
-              style: TextStyle(fontSize: 12, color: context.palette.muted),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(
-          l['preview'] as String,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 13,
-            color: context.palette.secondary,
-            height: 1.45,
-          ),
-        ),
-      ],
-    ),
-  );
+  Widget letterRow(BuildContext context, Json l, VoidCallback onTap) =>
+      MailListRow(
+        key: ValueKey(l['id']),
+        sender: l['fromName'] as String,
+        subject: l['subject'] as String,
+        preview: l['preview'] as String,
+        time: l['time'] as String,
+        unread: l['unread'] == true,
+        starred: l['starred'] == true,
+        needsReply: l['needsReply'] == true || l['tag'] == '需回复',
+        onTap: onTap,
+      );
 
   Widget inbox(BuildContext context) => Column(
     children: [
@@ -96,7 +65,8 @@ extension _MailScreens on _MailAppState {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
           child: Panel(
-            color: warn.withValues(alpha: .11),
+            highlight: true,
+            highlightColor: warn,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
             child: Row(
               children: [
@@ -141,7 +111,7 @@ extension _MailScreens on _MailAppState {
             ? columnGap(
                 List.generate(
                   4,
-                  (_) => Panel(
+                  (_) => Padding(
                     padding: const EdgeInsets.all(17),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -157,13 +127,14 @@ extension _MailScreens on _MailAppState {
             : columnGap(
                 c.letters
                     .map(
-                      (l) => letterCard(
+                      (l) => letterRow(
                         context,
                         l,
                         () => go('read', id: l['id'] as String),
                       ),
                     )
                     .toList(),
+                4,
               ),
       ),
     ],
@@ -185,13 +156,10 @@ extension _MailScreens on _MailAppState {
     padding: const EdgeInsets.fromLTRB(26, 76, 26, 32),
     child: Column(
       children: [
-        const PastelSurface(
-          radius: 16,
-          child: SizedBox(
-            width: 52,
-            height: 52,
-            child: Center(child: LineIcon('inboxEmpty', size: 32)),
-          ),
+        const SizedBox(
+          width: 52,
+          height: 52,
+          child: Center(child: LineIcon('inboxEmpty', size: 32)),
         ),
         const SizedBox(height: 16),
         Text(
@@ -253,6 +221,7 @@ extension _MailScreens on _MailAppState {
                 children: [
                   IconSquare(
                     l['starred'] == true ? 'starFill' : 'star',
+                    highlight: l['starred'] == true,
                     color: l['starred'] == true ? null : p.secondary,
                     label: '星标收藏',
                     onTap: () {
@@ -282,7 +251,6 @@ extension _MailScreens on _MailAppState {
               noTab: true,
               child: raw
                   ? Panel(
-                      grain: .015,
                       child: HtmlWidget(
                         l['rawHtml'] as String,
                         textStyle: const TextStyle(
@@ -296,7 +264,6 @@ extension _MailScreens on _MailAppState {
                   : Panel(
                       radius: 16,
                       padding: const EdgeInsets.fromLTRB(18, 20, 18, 22),
-                      grain: .015,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -329,7 +296,6 @@ extension _MailScreens on _MailAppState {
                           ),
                           if (headerOpen) ...[
                             Panel(
-                              color: const Color(0x0A1E2B38),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
                                 vertical: 10,
@@ -370,7 +336,6 @@ extension _MailScreens on _MailAppState {
                                     (a) => Panel(
                                       onTap: () =>
                                           saveAttachment(Json.from(a as Map)),
-                                      color: const Color(0x0A1E2B38),
                                       radius: 12,
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 13,
@@ -869,14 +834,11 @@ extension _MailScreens on _MailAppState {
                       for (var i = 0; i < palettes.length; i++) ...[
                         if (i > 0) const SizedBox(width: 8),
                         Expanded(
-                          child: PastelSurface(
+                          child: Panel(
                             onTap: () => setTheme(palettes[i]),
                             radius: 10,
-                            finish: PastelFinish.wax,
                             seed: 53 + i,
-                            color: p.id == palettes[i].id
-                                ? p.tint
-                                : const Color(0x0A1E2B38),
+                            highlight: p.id == palettes[i].id,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 4,
                               vertical: 7,

@@ -227,7 +227,6 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
       if (c.penpals.isEmpty) const Text('还没有笔友，请先添加。'),
       ...c.penpals.map(
         (p) => Panel(
-          color: const Color(0xFFF4F6F9),
           onTap: () {
             to.text = (p['emails'] as List).first as String;
             toName = p['name'] as String;
@@ -319,7 +318,6 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
         {'name': '原画视频.mov', 'size': '24.5 MB · 超限测试', 'mb': 24.5},
       ])
         Panel(
-          color: const Color(0xFFF4F6F9),
           onTap: () {
             attachments.add(Json.from(item));
             widget.closeDrawer();
@@ -363,7 +361,8 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
           child: columnGap([
             if (error != null)
               Panel(
-                color: danger.withValues(alpha: .10),
+                highlight: true,
+                highlightColor: danger,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
                   vertical: 13,
@@ -492,7 +491,6 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
             Panel(
               radius: 16,
               padding: const EdgeInsets.fromLTRB(18, 20, 18, 22),
-              grain: .015,
               child: MailField(
                 controller: body,
                 hint: '写点什么…',
@@ -998,7 +996,7 @@ class _BindPageState extends State<BindPage> {
                         width: (box.maxWidth - 8) / 2,
                         child: Panel(
                           onTap: () => select(i),
-                          color: i == selected ? Colors.white : null,
+                          highlight: i == selected,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
                             vertical: 12,

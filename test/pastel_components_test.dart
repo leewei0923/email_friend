@@ -1,7 +1,8 @@
-import 'dart:ui' show Tristate;
+import 'dart:ui' as ui;
 
 import 'package:email_friend/ui/design.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -85,11 +86,84 @@ void main() {
       expect(selected, 'penpals');
       expect(
         tester.getSemantics(navigationTab('笔友')).flagsCollection.isSelected,
-        Tristate.isTrue,
+        ui.Tristate.isTrue,
       );
       expect(controller.text, '纸上见', reason: 'Repainting must preserve input');
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets('tab selection removes the old circle on the first frame', (
+    tester,
+  ) async {
+    final boundaryKey = GlobalKey();
+    var selected = 'inbox';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: RepaintBoundary(
+            key: boundaryKey,
+            child: ColoredBox(
+              color: Colors.white,
+              child: PaletteScope(
+                palette: palettes.first,
+                child: SizedBox(
+                  width: 300,
+                  child: StatefulBuilder(
+                    builder: (context, setState) => PastelNavigation(
+                      selected: selected,
+                      destinations: const [
+                        PastelDestination('inbox', 'mail', '信箱'),
+                        PastelDestination('penpals', 'penpals', '笔友'),
+                        PastelDestination('profile', 'me', '我的'),
+                      ],
+                      onSelected: (value) => setState(() => selected = value),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    Future<int?> accentPixels(int tab) => tester.runAsync(() async {
+      final boundary =
+          boundaryKey.currentContext!.findRenderObject()!
+              as RenderRepaintBoundary;
+      final image = await boundary.toImage();
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      var count = 0;
+      for (var y = 0; y < image.height; y++) {
+        for (var x = tab * 100; x < (tab + 1) * 100; x++) {
+          final offset = (y * image.width + x) * 4;
+          final r = bytes!.getUint8(offset);
+          final g = bytes.getUint8(offset + 1);
+          final b = bytes.getUint8(offset + 2);
+          if (b - r > 60 && g - r > 25) count++;
+        }
+      }
+      image.dispose();
+      return count;
+    });
+    await tester.pumpAndSettle();
+    expect(await accentPixels(0), greaterThan(0));
+    for (final (label, oldIndex) in [('笔友', 0), ('我的', 1), ('信箱', 2)]) {
+      await tester.tap(navigationTab(label));
+      await tester.pump();
+      expect(
+        await accentPixels(oldIndex),
+        0,
+        reason: 'The previous tab must not remain visually selected',
+      );
+      await tester.pump(const Duration(milliseconds: 80));
+    }
+    await tester.pumpAndSettle();
+    expect(selected, 'inbox');
+    expect(await accentPixels(0), greaterThan(0));
+    expect(await accentPixels(1), 0);
+    expect(await accentPixels(2), 0);
+    expect(tester.takeException(), isNull);
+  });
 }

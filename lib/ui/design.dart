@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import 'pastel.dart';
+import 'hand_drawn.dart';
 export 'pastel.dart';
+export 'hand_drawn.dart';
 
 const canvasColor = Color(0xFFF6F7F9);
 const danger = Color(0xFFC25353);
@@ -237,17 +239,34 @@ class ActionButton extends StatelessWidget {
     final fg =
         color ??
         switch (kind) {
-          'primary' => Colors.white,
+          'primary' => p.accent,
           'tint' => p.accent,
           'danger' => danger,
           _ => p.ink,
         };
-    final bg = switch (kind) {
-      'primary' => p.accent,
-      'tint' => p.tint,
-      'danger' => danger.withValues(alpha: .10),
-      _ => PastelStyle.paper,
-    };
+    final labelContent = Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (icon != null) ...[
+          LineIcon(icon!, size: 18, color: fg),
+          const SizedBox(width: 6),
+        ],
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: small ? 12.5 : 13.5,
+              fontWeight: FontWeight.w500,
+              height: 1.2,
+              color: fg,
+            ),
+          ),
+        ),
+      ],
+    );
     return Semantics(
       button: true,
       enabled: onTap != null,
@@ -255,46 +274,33 @@ class ActionButton extends StatelessWidget {
         cursor: onTap == null
             ? SystemMouseCursors.basic
             : SystemMouseCursors.click,
-        child: PastelSurface(
-          color: bg,
-          finish: kind == 'soft' ? PastelFinish.paper : PastelFinish.wax,
-          radius: small ? 10 : 12,
-          seed: pastelSeed(label),
-          onTap: onTap,
-          child: Opacity(
-            opacity: onTap == null ? .5 : 1,
-            child: Container(
-              width: full ? double.infinity : null,
-              padding: EdgeInsets.symmetric(
-                horizontal: small ? 12 : 16,
-                vertical: small
-                    ? 7
-                    : full
-                    ? 12
-                    : 10,
-              ),
-              child: Row(
-                mainAxisSize: full ? MainAxisSize.max : MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (icon != null) ...[
-                    LineIcon(icon!, size: 18, color: fg),
-                    const SizedBox(width: 6),
-                  ],
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: small ? 12.5 : 13.5,
-                        fontWeight: FontWeight.w500,
-                        height: 1.2,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(12),
+            child: Opacity(
+              opacity: onTap == null ? .5 : 1,
+              child: Container(
+                width: full ? double.infinity : null,
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                alignment: full ? Alignment.center : null,
+                child: kind == 'soft'
+                    ? Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: small ? 12 : 16,
+                          vertical: small ? 7 : 10,
+                        ),
+                        child: labelContent,
+                      )
+                    : CrayonOutline(
                         color: fg,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: small ? 13 : 18,
+                          vertical: small ? 7 : 11,
+                        ),
+                        child: labelContent,
                       ),
-                    ),
-                  ),
-                ],
               ),
             ),
           ),
@@ -311,25 +317,37 @@ class IconSquare extends StatelessWidget {
     required this.onTap,
     this.color,
     this.label,
+    this.highlight = false,
   });
   final String icon;
   final VoidCallback onTap;
   final Color? color;
   final String? label;
+  final bool highlight;
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
     label: label ?? icon,
     child: Tooltip(
       message: label ?? icon,
-      child: PastelSurface(
-        radius: 10,
-        seed: pastelSeed(icon),
-        onTap: onTap,
-        child: SizedBox(
-          width: 32,
-          height: 32,
-          child: Center(child: LineIcon(icon, size: 20, color: color)),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: SizedBox(
+            width: 32,
+            height: 32,
+            child: highlight
+                ? CrayonOutline(
+                    color: color ?? context.palette.accent,
+                    padding: EdgeInsets.zero,
+                    child: Center(
+                      child: LineIcon(icon, size: 20, color: color),
+                    ),
+                  )
+                : Center(child: LineIcon(icon, size: 20, color: color)),
+          ),
         ),
       ),
     ),
@@ -375,30 +393,38 @@ class Panel extends StatelessWidget {
     required this.child,
     this.onTap,
     this.padding = const EdgeInsets.symmetric(vertical: 15, horizontal: 17),
-    this.color,
+    this.highlight = false,
+    this.highlightColor,
     this.radius = 14,
-    this.grain = PastelStyle.paperGrain,
     this.seed = 17,
   });
   final Widget child;
   final VoidCallback? onTap;
   final EdgeInsetsGeometry padding;
-  final Color? color;
-  final double radius, grain;
+  final bool highlight;
+  final Color? highlightColor;
+  final double radius;
   final int seed;
   @override
-  Widget build(BuildContext context) => PastelSurface(
-    color: color == null
-        ? PastelStyle.paper
-        : Color.lerp(color, PastelStyle.paper, .08)!,
-    radius: radius,
-    grain: grain,
-    seed: seed,
-    onTap: onTap,
-    padding: padding,
-    borderColor: context.palette.accent.withValues(alpha: .07),
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    final content = Padding(padding: padding, child: child);
+    final shape = PastelBorder(radius: radius, seed: seed);
+    return Material(
+      type: MaterialType.transparency,
+      textStyle: DefaultTextStyle.of(context).style,
+      child: InkWell(
+        customBorder: shape,
+        onTap: onTap,
+        child: highlight
+            ? CrayonOutline(
+                color: highlightColor ?? context.palette.accent,
+                padding: EdgeInsets.zero,
+                child: content,
+              )
+            : content,
+      ),
+    );
+  }
 }
 
 class PillToggle extends StatelessWidget {
@@ -415,23 +441,41 @@ class PillToggle extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     toggled: value,
     label: label,
-    child: PastelSurface(
-      color: value ? context.palette.toggle : const Color(0x241E2B38),
-      finish: PastelFinish.wax,
-      radius: 99,
-      seed: 23,
-      onTap: () => onChanged(!value),
-      child: SizedBox(
-        width: 40,
-        height: 22,
-        child: Padding(
-          padding: const EdgeInsets.all(3),
-          child: AnimatedAlign(
-            duration: const Duration(milliseconds: 220),
-            alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-            child: const PastelSurface(
-              radius: 99,
-              child: SizedBox(width: 16, height: 16),
+    child: Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(99),
+        onTap: () => onChanged(!value),
+        child: CrayonOutline(
+          color: value ? context.palette.accent : context.palette.muted,
+          padding: EdgeInsets.zero,
+          child: SizedBox(
+            width: 40,
+            height: 22,
+            child: Padding(
+              padding: const EdgeInsets.all(3),
+              child: AnimatedAlign(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 220),
+                alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+                child: Container(
+                  width: 14,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: value
+                          ? context.palette.accent
+                          : context.palette.muted,
+                      width: 1.4,
+                    ),
+                  ),
+                  child: value
+                      ? CrayonTick(color: context.palette.accent)
+                      : null,
+                ),
+              ),
             ),
           ),
         ),
@@ -541,10 +585,8 @@ class _EmailAddressFieldState extends State<EmailAddressField> {
     bool isDomain = false,
   }) => Semantics(
     label: '${widget.label}$hint',
-    child: PastelSurface(
-      radius: 12,
-      grain: .02,
-      borderColor: context.palette.accent.withValues(alpha: .16),
+    child: Material(
+      type: MaterialType.transparency,
       child: TextField(
         controller: controller,
         focusNode: isDomain ? domainFocus : null,
@@ -571,9 +613,20 @@ class _EmailAddressFieldState extends State<EmailAddressField> {
             horizontal: 12,
             vertical: 11,
           ),
-          border: InputBorder.none,
-          enabledBorder: InputBorder.none,
-          focusedBorder: InputBorder.none,
+          filled: false,
+          border: UnderlineInputBorder(
+            borderSide: BorderSide(
+              color: context.palette.muted.withValues(alpha: .3),
+            ),
+          ),
+          enabledBorder: UnderlineInputBorder(
+            borderSide: BorderSide(
+              color: context.palette.muted.withValues(alpha: .3),
+            ),
+          ),
+          focusedBorder: UnderlineInputBorder(
+            borderSide: BorderSide(color: context.palette.accent, width: 1.2),
+          ),
           suffixIconConstraints: const BoxConstraints(
             minWidth: 30,
             maxWidth: 30,
@@ -671,19 +724,31 @@ class MailField extends StatelessWidget {
           minWidth: 36,
           minHeight: 20,
         ),
-        border: InputBorder.none,
-        enabledBorder: InputBorder.none,
-        focusedBorder: InputBorder.none,
+        border: bare
+            ? InputBorder.none
+            : UnderlineInputBorder(
+                borderSide: BorderSide(
+                  color: context.palette.muted.withValues(alpha: .3),
+                ),
+              ),
+        enabledBorder: bare
+            ? InputBorder.none
+            : UnderlineInputBorder(
+                borderSide: BorderSide(
+                  color: context.palette.muted.withValues(alpha: .3),
+                ),
+              ),
+        focusedBorder: bare
+            ? InputBorder.none
+            : UnderlineInputBorder(
+                borderSide: BorderSide(
+                  color: context.palette.accent,
+                  width: 1.2,
+                ),
+              ),
       ),
     );
-    return bare
-        ? field
-        : PastelSurface(
-            radius: 12,
-            grain: .02,
-            borderColor: context.palette.accent.withValues(alpha: .16),
-            child: field,
-          );
+    return field;
   }
 }
 
@@ -740,16 +805,7 @@ class Tag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = color ?? context.palette.accent;
-    return PastelSurface(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      color: c.withValues(alpha: .11),
-      finish: PastelFinish.wax,
-      radius: 99,
-      child: Text(
-        text,
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: c),
-      ),
-    );
+    return CrayonLabel(text, color: c, textColor: c);
   }
 }
 
@@ -804,11 +860,19 @@ class PaperSheet extends StatelessWidget {
   final Widget child;
   final double radius;
   @override
-  Widget build(BuildContext context) => PastelSurface(
-    radius: radius,
-    seed: 61,
-    borderColor: context.palette.accent.withValues(alpha: .06),
-    child: child,
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(radius),
+    child: CustomPaint(
+      painter: PastelCanvasPainter(
+        context.palette,
+        pixelRatio: View.of(context).devicePixelRatio,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        textStyle: DefaultTextStyle.of(context).style,
+        child: child,
+      ),
+    ),
   );
 }
 
@@ -944,7 +1008,6 @@ class _NavigationSelectionState extends State<_NavigationSelection>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 680),
-      reverseDuration: const Duration(milliseconds: 220),
     );
   }
 
@@ -955,7 +1018,10 @@ class _NavigationSelectionState extends State<_NavigationSelection>
     } else if (widget.selected) {
       _controller.forward();
     } else {
-      _controller.reverse();
+      // Only the newly selected tab animates. Keeping the old stroke visible
+      // while it reverses makes a completed navigation look undecided.
+      _controller.stop();
+      _controller.value = 0;
     }
   }
 
