@@ -7,6 +7,7 @@ import '../data/storage.dart';
 import 'design.dart';
 import 'compose_history_preview.dart';
 import 'paper_plane_send_transition.dart';
+import 'compose_sheet.dart';
 
 typedef DrawerOpener = void Function(String title, WidgetBuilder builder);
 typedef ConfirmAction =
@@ -29,6 +30,7 @@ class ComposePage extends StatefulWidget {
     required this.closeDrawer,
     required this.onDrafts,
     required this.onSent,
+    this.sheetBackground,
   });
   final MailController controller;
   final Json initial;
@@ -36,11 +38,13 @@ class ComposePage extends StatefulWidget {
   final ValueChanged<String> onSent;
   final ValueChanged<String> onToast;
   final DrawerOpener showDrawer;
+  final Widget? sheetBackground;
   @override
-  State<ComposePage> createState() => _ComposePageState();
+  ComposePageState createState() => ComposePageState();
 }
 
-class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
+class ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
+  final sheetKey = GlobalKey<ComposeSheetState>();
   MailController get c => widget.controller;
   late final TextEditingController to, subject, body, nick;
   late List<Json> attachments;
@@ -48,6 +52,7 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
   String toName = '', tip = '输入后自动存草稿', status = 'draft';
   bool addWhitelist = true, busy = false, sent = false;
   bool historyOpen = false;
+  bool leaving = false;
   Timer? debounce;
   @override
   void initState() {
@@ -105,7 +110,8 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
     bool updateUi = true,
   }) async {
     if (sent) return;
-    if (to.text.trim().isEmpty &&
+    if (id == null &&
+        to.text.trim().isEmpty &&
         body.text.trim().isEmpty &&
         subject.text.trim().isEmpty &&
         attachments.isEmpty) {
@@ -147,11 +153,18 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
   }
 
   Future<void> back() async {
+    if (leaving || busy || sent) return;
+    setState(() => leaving = true);
+    FocusManager.instance.primaryFocus?.unfocus();
     debounce?.cancel();
     try {
       await persist();
+      if (!mounted) return;
+      await sheetKey.currentState?.dismiss();
       if (mounted) widget.onBack();
     } catch (_) {
+      if (!mounted) return;
+      setState(() => leaving = false);
       widget.onToast('草稿保存失败，内容仍保留，请重试');
     }
   }
@@ -259,6 +272,12 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
     }
   }
 
+  void selectPenpal(Json pal) {
+    to.text = (pal['emails'] as List).first as String;
+    toName = pal['name'] as String;
+    edited('');
+  }
+
   void pickPenpal() => widget.showDrawer(
     '选择笔友',
     (context) => columnGap([
@@ -266,10 +285,8 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
       ...c.penpals.map(
         (p) => Panel(
           onTap: () {
-            to.text = (p['emails'] as List).first as String;
-            toName = p['name'] as String;
+            selectPenpal(p);
             widget.closeDrawer();
-            edited('');
           },
           child: Row(
             children: [
@@ -389,9 +406,24 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
   );
 
   @override
-  Widget build(BuildContext context) => Stack(
+  Widget build(BuildContext context) => IgnorePointer(
+    ignoring: leaving,
+    child: ExcludeFocus(
+      excluding: leaving,
+      child: widget.sheetBackground == null
+          ? contents(context)
+          : ComposeSheet(
+              key: sheetKey,
+              background: widget.sheetBackground!,
+              onDismiss: () => unawaited(back()),
+              builder: (context, scroll) => contents(context, scroll: scroll),
+            ),
+    ),
+  );
+
+  Widget contents(BuildContext context, {ScrollController? scroll}) => Stack(
     children: [
-      editor(context),
+      editor(context, scroll: scroll),
       if (historyOpen)
         Positioned.fill(
           child: ValueListenableBuilder<TextEditingValue>(
@@ -406,22 +438,79 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
     ],
   );
 
-  Widget editor(BuildContext context) {
+  Widget editor(BuildContext context, {ScrollController? scroll}) {
     final p = context.palette;
+    final recipient = c.penpals
+        .where(
+          (pal) => (pal['emails'] as List).any(
+            (email) =>
+                email.toString().trim().toLowerCase() ==
+                to.text.trim().toLowerCase(),
+          ),
+        )
+        .firstOrNull;
+    final quickPals = c.penpals
+        .where(
+          (pal) => pal['paused'] != true && (pal['emails'] as List).isNotEmpty,
+        )
+        .take(4)
+        .toList();
+    Widget rule() => Divider(height: 1, color: p.ink.withValues(alpha: .08));
     return Column(
       children: [
-        SubHeader(
-          onBack: () => unawaited(back()),
-          leading: Text(tip, style: TextStyle(fontSize: 12, color: p.muted)),
-          trailing: ActionButton(
-            busy ? '处理中…' : '发送',
-            small: true,
-            kind: 'primary',
-            onTap: busy ? null : () => unawaited(send()),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 74,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: IconSquare(
+                    widget.sheetBackground == null ? 'back' : 'close',
+                    label: '返回',
+                    onTap: () => unawaited(back()),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  widget.initial['id'] != null
+                      ? '继续写信'
+                      : (widget.initial['subject'] as String? ?? '').startsWith(
+                          'Re:',
+                        )
+                      ? '回信'
+                      : '写新信',
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 74,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: ActionButton(
+                    busy ? '处理中…' : '发送',
+                    small: true,
+                    kind: 'primary',
+                    onTap: busy ? null : () => unawaited(send()),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
+        rule(),
         PageScroll(
           noTab: true,
+          controller: scroll,
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
           child: PaperPlaneComposeBody(
             child: columnGap([
               if (error != null)
@@ -472,22 +561,45 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
                     ],
                   ),
                 ),
-              Panel(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 8, 6, 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(
                       children: [
-                        Expanded(
-                          child: Text(
-                            '收件人',
-                            style: TextStyle(fontSize: 12, color: p.secondary),
-                          ),
+                        Text(
+                          '收件人',
+                          style: TextStyle(fontSize: 12, color: p.secondary),
                         ),
+                        if (recipient != null) ...[
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              '给 ${recipient['name']}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12, color: p.ink),
+                            ),
+                          ),
+                          Semantics(
+                            label: '移除收件人',
+                            button: true,
+                            child: InkWell(
+                              onTap: () {
+                                to.clear();
+                                toName = '';
+                                edited('');
+                              },
+                              borderRadius: BorderRadius.circular(12),
+                              child: const Padding(
+                                padding: EdgeInsets.all(6),
+                                child: LineIcon('close', size: 12),
+                              ),
+                            ),
+                          ),
+                        ],
+                        const Spacer(),
                         TextAction(
                           '历史来往',
                           size: 12,
@@ -502,7 +614,7 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 2),
                     EmailAddressField(
                       controller: to,
                       label: '收件人',
@@ -514,6 +626,55 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
                   ],
                 ),
               ),
+              if (to.text.trim().isEmpty && quickPals.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        Text(
+                          '笔友',
+                          style: TextStyle(fontSize: 11, color: p.muted),
+                        ),
+                        const SizedBox(width: 8),
+                        for (final pal in quickPals)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: Semantics(
+                              button: true,
+                              label: '写信给${pal['name']}',
+                              child: InkWell(
+                                key: ValueKey('compose-penpal-${pal['id']}'),
+                                onTap: () => selectPenpal(pal),
+                                borderRadius: BorderRadius.circular(20),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    border: Border.all(
+                                      color: p.ink.withValues(alpha: .12),
+                                    ),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Text(
+                                    pal['name'] as String,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: p.secondary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              rule(),
               if (isNew)
                 Panel(
                   padding: const EdgeInsets.symmetric(
@@ -553,27 +714,52 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
                     ],
                   ),
                 ),
-              Panel(
+              Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
+                  horizontal: 6,
+                  vertical: 10,
                 ),
-                child: MailField(
+                child: TextField(
+                  key: const ValueKey('compose-subject'),
                   controller: subject,
-                  hint: '标题（选填）',
-                  bare: true,
                   onChanged: edited,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: TextStyle(fontSize: 18, height: 1.5, color: p.ink),
+                  cursorColor: p.accent,
+                  decoration: InputDecoration(
+                    hintText: '给这封信起个标题（选填）',
+                    hintStyle: TextStyle(color: p.muted),
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                  ),
                 ),
               ),
-              Panel(
-                radius: 16,
-                padding: const EdgeInsets.fromLTRB(18, 20, 18, 22),
-                child: MailField(
+              rule(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 12, 6, 16),
+                child: TextField(
+                  key: const ValueKey('compose-body'),
                   controller: body,
-                  hint: '写点什么…',
-                  bare: true,
-                  lines: 9,
+                  minLines: 8,
+                  maxLines: null,
                   onChanged: edited,
+                  keyboardType: TextInputType.multiline,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: TextStyle(
+                    fontSize: 16,
+                    height: 1.95,
+                    letterSpacing: .3,
+                    color: p.ink,
+                  ),
+                  cursorColor: p.accent,
+                  decoration: InputDecoration(
+                    hintText: '写点什么吧……',
+                    hintStyle: TextStyle(color: p.muted),
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                  ),
                 ),
               ),
               for (var i = 0; i < attachments.length; i++)
@@ -612,8 +798,42 @@ class _ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
                     ],
                   ),
                 ),
-              ActionButton('+ 添加图片或附件', full: true, onTap: attachmentDrawer),
-            ], 8),
+            ], 0),
+          ),
+        ),
+        rule(),
+        Padding(
+          key: const ValueKey('compose-toolbar'),
+          padding: const EdgeInsets.fromLTRB(10, 4, 18, 6),
+          child: Row(
+            children: [
+              IconSquare('file', label: '添加图片或附件', onTap: attachmentDrawer),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  tip,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(fontSize: 10.5, color: p.muted),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Container(
+                width: 1,
+                height: 12,
+                color: p.ink.withValues(alpha: .12),
+              ),
+              const SizedBox(width: 12),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: body,
+                builder: (context, value, _) => Text(
+                  '${value.text.characters.where((c) => c.trim().isNotEmpty).length} 字',
+                  key: const ValueKey('compose-character-count'),
+                  style: TextStyle(fontSize: 11.5, color: p.muted),
+                ),
+              ),
+            ],
           ),
         ),
       ],

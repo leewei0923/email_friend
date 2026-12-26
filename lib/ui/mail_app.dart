@@ -14,6 +14,8 @@ import 'apple_page_transition.dart';
 import 'paper_plane_send_transition.dart';
 import 'received_letters_prompt.dart';
 import 'paper_overlays.dart';
+import 'letter_postmark.dart';
+import 'letter_image.dart';
 
 part 'screens.dart';
 
@@ -35,6 +37,8 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
       editReturnPage = 'penpals',
       composeReturnPage = 'inbox';
   Json? compose;
+  bool composeAsSheet = false;
+  GlobalKey<ComposePageState> composeKey = GlobalKey<ComposePageState>();
   bool raw = false, headerOpen = false, syncing = false;
   bool sending = false, sentNoticeVisible = false;
   String sentRecipient = '';
@@ -96,7 +100,13 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
     });
   }
 
-  void go(String next, {String? id, Json? draft, AppPageMotion? motion}) {
+  void go(
+    String next, {
+    String? id,
+    Json? draft,
+    AppPageMotion? motion,
+    bool asSheet = false,
+  }) {
     if (next == page && id == null && draft == null) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
@@ -107,7 +117,10 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
       final returning = returnIndex >= 0;
       pageMotion =
           motion ??
-          (tabSwitch
+          ((next == 'compose' && asSheet) ||
+                  (page == 'compose' && composeAsSheet)
+              ? AppPageMotion.none
+              : tabSwitch
               ? AppPageMotion.tabs
               : next == 'compose'
               ? AppPageMotion.present
@@ -154,13 +167,16 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
         editReturnPage = page == 'penpal-detail' ? page : 'penpals';
       }
       if (next == 'compose') {
+        composeAsSheet = asSheet;
+        composeKey = GlobalKey<ComposePageState>();
         sending = false;
         sentNoticeVisible = false;
         sentNoticeTimer?.cancel();
-        composeReturnPage =
-            ['penpal-detail', 'organized'].contains(page) ||
-                (page == 'read' &&
-                    ['penpal-detail', 'organized'].contains(readReturnPage))
+        composeReturnPage = asSheet
+            ? page
+            : ['penpal-detail', 'organized'].contains(page) ||
+                  (page == 'read' &&
+                      ['penpal-detail', 'organized'].contains(readReturnPage))
             ? (page == 'read' ? readReturnPage : page)
             : 'inbox';
         compose =
@@ -441,6 +457,8 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
               leavePenpalEdit();
             case 'read':
               go(readReturnPage);
+            case 'compose':
+              unawaited(composeKey.currentState?.back() ?? Future.value());
             default:
               go('inbox');
           }
@@ -699,14 +717,24 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
             fit: StackFit.expand,
             children: [
               view(context, destination: composeReturnPage),
-              if (composeReturnPage == 'inbox')
+              if (['inbox', 'penpals', 'profile'].contains(composeReturnPage))
                 navigation(context, selected: composeReturnPage),
             ],
           ),
           onNotice: currentPageAction(showSentNotice),
           onCompleted: currentPageAction(finishSend),
           child: ComposePage(
+            key: composeKey,
             controller: c,
+            sheetBackground: composeAsSheet
+                ? Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      view(context, destination: composeReturnPage),
+                      navigation(context, selected: composeReturnPage),
+                    ],
+                  )
+                : null,
             initial: compose!,
             onBack: currentPageAction(() => go(composeReturnPage)),
             onToast: toast,
@@ -771,7 +799,7 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
             '写信',
             icon: 'pen',
             kind: 'primary',
-            onTap: () => go('compose'),
+            onTap: () => go('compose', asSheet: true),
           ),
         ],
       ),

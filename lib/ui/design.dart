@@ -761,13 +761,22 @@ class SubHeader extends StatelessWidget {
 }
 
 class PageScroll extends StatelessWidget {
-  const PageScroll({super.key, required this.child, this.noTab = false});
+  const PageScroll({
+    super.key,
+    required this.child,
+    this.noTab = false,
+    this.controller,
+    this.padding,
+  });
   final Widget child;
   final bool noTab;
+  final ScrollController? controller;
+  final EdgeInsetsGeometry? padding;
   @override
   Widget build(BuildContext context) => Expanded(
     child: SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(16, 4, 16, noTab ? 84 : 96),
+      controller: controller,
+      padding: padding ?? EdgeInsets.fromLTRB(16, 4, 16, noTab ? 84 : 96),
       child: child,
     ),
   );

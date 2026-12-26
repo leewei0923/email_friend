@@ -36,7 +36,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'chenmo@gmail.com');
     await tester.enterText(
-      find.byWidgetPredicate((w) => w is TextField && w.maxLines == 9),
+      find.byKey(const ValueKey('compose-body')),
       '好久没写信了。把最近的生活折成纸飞机，寄给远方的你。',
     );
     await tester.pumpAndSettle();

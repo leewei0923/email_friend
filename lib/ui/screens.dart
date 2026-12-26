@@ -86,6 +86,7 @@ extension _MailScreens on _MailAppState {
           ),
         ),
       PageScroll(
+        key: const PageStorageKey('inbox-scroll'),
         child: emptyMode == 'emptyNoPenpal'
             ? empty(context, '还没有添加笔友', '不会拉取或展示完整收件箱。添加第一位笔友后，只放行对方来信。', [
                 ActionButton(
@@ -232,6 +233,11 @@ extension _MailScreens on _MailAppState {
       );
     }
     final isSent = l['direction'] == 'sent';
+    final attachments = (l['attachments'] as List)
+        .map((a) => Json.from(a as Map))
+        .toList();
+    final images = attachments.where(isImageAttachment).toList();
+    final files = attachments.where((a) => !isImageAttachment(a)).toList();
     return Stack(
       children: [
         Column(
@@ -283,28 +289,67 @@ extension _MailScreens on _MailAppState {
                         ),
                       ),
                     )
-                  : Panel(
-                      radius: 16,
-                      padding: const EdgeInsets.fromLTRB(18, 20, 18, 22),
+                  : Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 20, 10, 24),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          Text(
+                            (l['subject'] as String).trim().isEmpty
+                                ? '无主题'
+                                : l['subject'] as String,
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w600,
+                              height: 1.5,
+                              letterSpacing: .35,
+                            ),
+                          ),
+                          const SizedBox(height: 18),
                           Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               Expanded(
-                                child: Text(
-                                  isSent
-                                      ? '寄给 ${l['toName'] ?? l['toEmail']}'
-                                      : l['fromName'] as String,
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      isSent
+                                          ? '寄给 ${l['toName'] ?? l['toEmail']}'
+                                          : l['fromName'] as String,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w500,
+                                        height: 1.5,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      (isSent ? l['toEmail'] : l['fromEmail'])
+                                          as String,
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: p.secondary,
+                                        height: 1.6,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      l['fullTime'] as String,
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: p.muted,
+                                        height: 1.6,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              Text(
-                                l['fullTime'] as String,
-                                style: TextStyle(fontSize: 12, color: p.muted),
+                              const SizedBox(width: 12),
+                              LetterPostmark(
+                                key: ValueKey('postmark-${l['id']}'),
+                                senderEmail: l['fromEmail'] as String,
+                                sentAt: l['fullTime'] as String,
                               ),
                             ],
                           ),
@@ -335,27 +380,45 @@ extension _MailScreens on _MailAppState {
                             ),
                             const SizedBox(height: 14),
                           ],
-                          Text(
-                            l['subject'] as String,
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              height: 1.45,
-                            ),
+                          const SizedBox(height: 10),
+                          Divider(
+                            height: 1,
+                            color: p.ink.withValues(alpha: .08),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 28),
                           SelectableText(
                             l['body'] as String,
                             style: const TextStyle(
-                              fontSize: 15,
-                              height: 1.85,
-                              letterSpacing: .225,
+                              fontSize: 16,
+                              height: 1.95,
+                              letterSpacing: .3,
                             ),
                           ),
-                          if ((l['attachments'] as List).isNotEmpty) ...[
-                            const SizedBox(height: 20),
+                          for (final image in images) ...[
+                            const SizedBox(height: 24),
+                            LetterImage(
+                              key: ValueKey(
+                                'letter-image-${l['id']}-${images.indexOf(image)}',
+                              ),
+                              attachment: image,
+                              store: c.store,
+                              onSave: () => saveAttachment(image),
+                            ),
+                          ],
+                          if (files.isNotEmpty) ...[
+                            const SizedBox(height: 28),
+                            Divider(
+                              height: 1,
+                              color: p.ink.withValues(alpha: .08),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              '附件',
+                              style: TextStyle(fontSize: 12, color: p.muted),
+                            ),
+                            const SizedBox(height: 4),
                             columnGap(
-                              (l['attachments'] as List)
+                              files
                                   .map(
                                     (a) => Panel(
                                       onTap: () =>
@@ -399,8 +462,8 @@ extension _MailScreens on _MailAppState {
           ],
         ),
         Positioned(
-          left: 16,
-          right: 16,
+          left: 80,
+          right: 80,
           bottom: 16,
           child: ActionButton(
             isSent ? '再写一封' : '回信',

@@ -15,8 +15,7 @@ import 'support/navigation.dart';
 Finder get _flight => find.byWidgetPredicate(
   (w) => w is CustomPaint && w.painter is PaperPlanePainter,
 );
-Finder get _body =>
-    find.byWidgetPredicate((w) => w is TextField && w.maxLines == 9);
+Finder get _body => find.byKey(const ValueKey('compose-body'));
 
 Future<MailController> _compose(
   WidgetTester tester,

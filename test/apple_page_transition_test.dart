@@ -5,6 +5,7 @@ import 'package:email_friend/data/controller.dart';
 import 'package:email_friend/main.dart';
 import 'package:email_friend/ui/editors.dart';
 import 'package:email_friend/ui/apple_page_transition.dart';
+import 'package:email_friend/ui/compose_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -600,7 +601,9 @@ void main() {
     );
     await tester.pumpWidget(MyApp(controller: controller));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('写信'));
+    await tester.tap(find.text('陈默'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('回信'));
     await tester.pumpAndSettle();
     final editor = tester.widget<ComposePage>(find.byType(ComposePage));
     await tester.binding.handlePopRoute();
@@ -620,7 +623,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('app tabs, details, back and compose use Cupertino transitions', (
+  testWidgets('app navigation distinguishes sheets and fullscreen compose', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
@@ -647,7 +650,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('写信'));
     await tester.pumpAndSettle();
+    expect(transition().motion, AppPageMotion.none);
+    expect(find.byType(ComposeSheet), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('返回'));
+    await tester.pumpAndSettle();
+    expect(transition().motion, AppPageMotion.none);
+    await tester.tap(find.text('陈默'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('回信'));
+    await tester.pumpAndSettle();
     expect(transition().motion, AppPageMotion.present);
+    expect(find.byType(ComposeSheet), findsNothing);
     await tester.tap(find.bySemanticsLabel('返回'));
     await tester.pumpAndSettle();
     expect(transition().motion, AppPageMotion.dismiss);

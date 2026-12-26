@@ -83,7 +83,8 @@ void main() {
         await capture('reading');
         await tap('回信');
         await capture('compose');
-        await tap('+ 添加图片或附件');
+        await tester.tap(find.bySemanticsLabel('添加图片或附件'));
+        await tester.pumpAndSettle();
         await capture('attachment-sheet');
         await tester.tap(find.bySemanticsLabel('关闭').first);
         await tester.pumpAndSettle();

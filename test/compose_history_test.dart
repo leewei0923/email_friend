@@ -12,8 +12,7 @@ import 'support/memory_store.dart';
 Finder get preview => find.byType(ComposeHistoryPreview);
 Finder inPreview(Finder finder) =>
     find.descendant(of: preview, matching: finder);
-Finder get bodyField =>
-    find.byWidgetPredicate((w) => w is TextField && w.maxLines == 9);
+Finder get bodyField => find.byKey(const ValueKey('compose-body'));
 Finder get window => find.byKey(const ValueKey('compose-history-window'));
 
 Future<MailController> compose(

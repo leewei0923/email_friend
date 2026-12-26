@@ -7,9 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/memory_store.dart';
 import 'support/navigation.dart';
 
-Finder get letterBody => find.byWidgetPredicate(
-  (widget) => widget is TextField && widget.maxLines == 9,
-);
+Finder get letterBody => find.byKey(const ValueKey('compose-body'));
 
 Future<MailController> boot(
   WidgetTester tester, {
