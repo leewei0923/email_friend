@@ -191,7 +191,8 @@ extension _MailScreens on _MailAppState {
       toast('请先点击横幅重新连接邮箱');
       return;
     }
-    if (syncing) return;
+    if (syncing || receivedNoticeVisible) return;
+    final visit = pageVisit;
     change(() => syncing = true);
     syncTimer?.cancel();
     syncTimer = Timer(const Duration(milliseconds: 850), () {
@@ -199,7 +200,25 @@ extension _MailScreens on _MailAppState {
       change(() => syncing = false);
       c.sync['lastText'] = '刚刚同步';
       c.changed();
-      toast('演示同步完成');
+      // Sync remains a demo: report pending unread mail, never invent arrivals.
+      // A completed background refresh must not interrupt another page or form.
+      if (page != 'inbox' || pageVisit != visit || drawer != null) return;
+      if (c.account['authExpired'] == true) {
+        toast('邮箱授权已失效，请重新连接');
+        return;
+      }
+      final unreadIds = emptyMode == 'normal'
+          ? c.receivedLetters
+                .where((letter) => letter['unread'] == true)
+                .map((letter) => letter['id'] as String)
+                .toList()
+          : <String>[];
+      toastTimer?.cancel();
+      change(() {
+        toastText = null;
+        receivedNoticeIds = unreadIds;
+        receivedNoticeVisible = true;
+      });
     });
   }
 

@@ -12,6 +12,7 @@ import 'editors.dart';
 import 'mail_list.dart';
 import 'apple_page_transition.dart';
 import 'paper_plane_send_transition.dart';
+import 'received_letters_prompt.dart';
 
 part 'screens.dart';
 
@@ -38,6 +39,8 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
   String sentRecipient = '';
   bool penpalHistorySent = false;
   bool importingDemo = false;
+  List<String> receivedNoticeIds = [];
+  bool receivedNoticeVisible = false;
   WidgetBuilder? drawer;
   String drawerTitle = '';
   Timer? toastTimer, syncTimer, sentNoticeTimer;
@@ -122,6 +125,8 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
         pageTrail.add(page);
       }
       drawer = null;
+      receivedNoticeIds = [];
+      receivedNoticeVisible = false;
       if (next == 'inbox' &&
           emptyMode == 'emptyNoPenpal' &&
           c.penpals.isNotEmpty) {
@@ -228,6 +233,26 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
   }
 
   void closeDrawer() => setState(() => drawer = null);
+  void closeReceivedNotice() => setState(() {
+    receivedNoticeIds = [];
+    receivedNoticeVisible = false;
+  });
+
+  void openFirstReceivedLetter() {
+    final first = c.receivedLetters
+        .where(
+          (letter) =>
+              receivedNoticeIds.contains(letter['id']) &&
+              letter['unread'] == true,
+        )
+        .firstOrNull;
+    if (first == null) {
+      closeReceivedNotice();
+      return;
+    }
+    go('read', id: first['id'] as String);
+  }
+
   void confirm(
     String title,
     String description,
@@ -265,11 +290,13 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: page == 'inbox' && drawer == null,
+    canPop: page == 'inbox' && drawer == null && !receivedNoticeVisible,
     onPopInvokedWithResult: (didPop, result) {
       if (sending) return;
       if (!didPop) {
-        if (drawer != null) {
+        if (receivedNoticeVisible) {
+          closeReceivedNotice();
+        } else if (drawer != null) {
           closeDrawer();
         } else {
           switch (page) {
@@ -303,19 +330,22 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
     builder: (context) => Stack(
       children: [
         Positioned.fill(
-          child: ApplePageSwitcher(
-            pageKey: (
-              page,
-              switch (page) {
-                'read' => currentLetter,
-                'penpal-detail' => currentPenpal,
-                'penpal-edit' => editingId,
-                'compose' => compose?['id'],
-                _ => null,
-              },
+          child: ExcludeFocus(
+            excluding: receivedNoticeVisible,
+            child: ApplePageSwitcher(
+              pageKey: (
+                page,
+                switch (page) {
+                  'read' => currentLetter,
+                  'penpal-detail' => currentPenpal,
+                  'penpal-edit' => editingId,
+                  'compose' => compose?['id'],
+                  _ => null,
+                },
+              ),
+              motion: pageMotion,
+              child: view(context),
             ),
-            motion: pageMotion,
-            child: view(context),
           ),
         ),
         if (['inbox', 'penpals', 'profile'].contains(page)) navigation(context),
@@ -384,6 +414,14 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
                   ),
                 ),
               ],
+            ),
+          ),
+        if (receivedNoticeVisible)
+          Positioned.fill(
+            child: ReceivedLettersPrompt(
+              count: receivedNoticeIds.length,
+              onOpen: openFirstReceivedLetter,
+              onCancel: closeReceivedNotice,
             ),
           ),
         if (c.storageError != null)
@@ -519,19 +557,22 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
     left: 16,
     right: 16,
     bottom: 14,
-    child: PastelNavigation(
-      selected: selected ?? page,
-      onSelected: (id) => go(id),
-      destinations: [
-        const PastelDestination('inbox', 'mail', '信箱'),
-        const PastelDestination('penpals', 'penpals', '笔友'),
-        PastelDestination(
-          'profile',
-          'me',
-          '我的',
-          badge: c.drafts.any((d) => d['status'] != 'draft'),
-        ),
-      ],
+    child: ExcludeFocus(
+      excluding: receivedNoticeVisible,
+      child: PastelNavigation(
+        selected: selected ?? page,
+        onSelected: (id) => go(id),
+        destinations: [
+          const PastelDestination('inbox', 'mail', '信箱'),
+          const PastelDestination('penpals', 'penpals', '笔友'),
+          PastelDestination(
+            'profile',
+            'me',
+            '我的',
+            badge: c.drafts.any((d) => d['status'] != 'draft'),
+          ),
+        ],
+      ),
     ),
   );
 }
