@@ -43,6 +43,14 @@ flutter devices
 flutter run
 ```
 
+Windows 在项目目录运行：
+
+```powershell
+.\run
+```
+
+保持终端开启：按 `r` 热重载、`R` 热重启、`q` 退出。入口优先读取项目 `android/local.properties` 中的 `flutter.sdk`，未配置时从 PATH 查找 Flutter，直接调用缓存的 Flutter SDK 并跳过依赖解析。设备由 Flutter 自动检测，多个可用设备时显示选择列表，不绑定 SDK 路径、包名或设备编号；也可临时传入参数，例如 `.\run -d chrome`。首次需要编译安装，后续界面修改使用热重载；新增依赖后先执行 `flutter pub get`，Android 原生配置或包名变更后重新运行 `.\run`。
+
 运行 Web，建议固定端口以复用同一 origin 下的存储：
 
 ```sh
