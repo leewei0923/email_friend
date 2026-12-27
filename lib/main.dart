@@ -29,6 +29,7 @@ class _MyAppState extends State<MyApp> {
     if (widget.controller != null) return widget.controller!;
     final c = MailController(await LocalStore.open());
     await c.initialize();
+    await c.restoreAuthorization();
     return c;
   }
 

@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../data/controller.dart';
 import '../data/storage.dart';
+import '../data/mail_transport.dart';
 import 'design.dart';
 import 'compose_history_preview.dart';
 import 'paper_plane_send_transition.dart';
@@ -76,6 +76,23 @@ class ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
   }
 
   bool get isNew => validEmail(to.text) && !c.knownEmail(to.text);
+  bool get deliveryLocked =>
+      busy ||
+      ['accepted', 'unknown', 'sending'].contains(
+        c.drafts.where((row) => row['id'] == id).firstOrNull?['deliveryState'],
+      );
+  bool get canSend =>
+      !busy &&
+      !['unknown', 'sending'].contains(
+        c.drafts.where((row) => row['id'] == id).firstOrNull?['deliveryState'],
+      );
+  String get sendLabel => busy
+      ? '发送中…'
+      : status == 'accepted'
+      ? '重试保存'
+      : status == 'unknown'
+      ? '待核对'
+      : '发送';
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive ||
@@ -97,6 +114,14 @@ class ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
   }
 
   void edited(String _) {
+    final saved = c.drafts.where((row) => row['id'] == id).firstOrNull;
+    if (['accepted', 'unknown', 'sending'].contains(saved?['deliveryState'])) {
+      to.text = saved!['toEmail'] as String;
+      subject.text = saved['subject'] as String;
+      body.text = saved['body'] as String;
+      widget.onToast('这封信已提交发送，请先处理发送结果，再写新信');
+      return;
+    }
     debounce?.cancel();
     setState(() => tip = '正在保存…');
     debounce = Timer(const Duration(milliseconds: 500), () {
@@ -118,6 +143,14 @@ class ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
       return;
     }
     id ??= newId('d');
+    final existing = c.drafts.where((row) => row['id'] == id).firstOrNull;
+    if ([
+      'accepted',
+      'unknown',
+      'sending',
+    ].contains(existing?['deliveryState'])) {
+      return;
+    }
     if (failure != null) status = failure;
     final pal = c.penpals
         .where(
@@ -136,6 +169,7 @@ class ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
       'status': status,
       'reason': reason.isNotEmpty ? reason : error ?? '',
       'savedAt': clock(),
+      'accountEmail': existing?['accountEmail'] ?? c.account['email'],
     };
     final index = c.drafts.indexWhere((d) => d['id'] == id);
     if (index < 0) {
@@ -185,86 +219,29 @@ class ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
       historyOpen = false;
     });
     try {
-      final tooLarge =
-          attachments.fold<num>(0, (sum, a) => sum + (a['mb'] as num? ?? 0)) >
-          20;
-      final failure = tooLarge ? 'size' : c.sim['sendSim'] as String;
-      if (failure != 'ok' || c.account['authExpired'] == true) {
-        status = c.account['authExpired'] == true ? 'network' : failure;
-        error = switch (status) {
-          'size' => '附件超过 20 MB 上限，已存入草稿箱。',
-          'bounce' => '收件地址不存在，退信（550）：${to.text.trim()}',
-          _ =>
-            c.account['authExpired'] == true
-                ? '邮箱授权失效，请重新连接后发送。'
-                : '当前网络已断开，信件未发出，已存入草稿箱。',
-        };
-        await persist(failure: status, reason: error!);
-        return;
-      }
-      final oldPenpals = List<Json>.from(c.penpals);
-      if (isNew && addWhitelist) {
-        c.penpals.add({
-          'id': newId('p'),
-          'name': nick.text.trim().isEmpty
-              ? to.text.split('@').first
-              : nick.text.trim(),
-          'emails': [to.text.trim()],
-          'keyword': '',
-          'paused': false,
-        });
-      }
-      // Keep the draft until the local demo transaction has committed successfully.
-      final oldDrafts = List<Json>.from(c.drafts);
-      final oldLetters = List<Json>.from(c.letters);
-      final recipient = c.penpals
-          .where(
-            (p) => (p['emails'] as List).any(
-              (e) => e.toString().toLowerCase() == to.text.trim().toLowerCase(),
-            ),
-          )
-          .firstOrNull;
-      final recipientName =
-          recipient?['name'] as String? ??
-          (toName.isEmpty ? to.text.trim() : toName);
-      final now = DateTime.now();
-      c.state['letters'] = [
-        ...oldLetters,
-        {
-          'id': newId('l'),
-          'direction': 'sent',
-          'fromName': '我',
-          'fromEmail': c.account['email'],
-          'toName': recipientName,
-          'toEmail': to.text.trim(),
-          'time': clock(),
-          'fullTime': now
-              .toIso8601String()
-              .substring(0, 19)
-              .replaceFirst('T', ' '),
-          'subject': subject.text,
-          'body': body.text,
-          'preview': body.text.trim().replaceAll(RegExp(r'\s+'), ' '),
-          'rawHtml': '<pre>${const HtmlEscape().convert(body.text)}</pre>',
-          'unread': false,
-          'starred': false,
-          'attachments': attachments.map((a) => Json.from(a)).toList(),
-        },
-      ];
-      c.state['drafts'] = c.drafts.where((d) => d['id'] != id).toList();
-      try {
-        await c.save();
-      } catch (_) {
-        c.state['drafts'] = oldDrafts;
-        c.state['penpals'] = oldPenpals;
-        c.state['letters'] = oldLetters;
-        rethrow;
-      }
+      await persist();
+      final draft = c.drafts.firstWhere((row) => row['id'] == id);
+      await c.sendDraft(
+        draft,
+        addPenpal: isNew && addWhitelist,
+        nickname: nick.text,
+      );
       sent = true;
       if (mounted) {
         FocusManager.instance.primaryFocus?.unfocus();
-        widget.onSent(recipientName);
+        final recipient = c.sentLetters
+            .where((row) => row['id'] == 'sent:$id')
+            .first;
+        widget.onSent(recipient['toName'] as String);
       }
+    } on MailFailure catch (failure) {
+      if (!mounted) return;
+      final saved = c.drafts.where((row) => row['id'] == id).firstOrNull;
+      setState(() {
+        status = saved?['status'] as String? ?? failure.kind;
+        error = saved?['reason'] as String? ?? failure.message;
+      });
+      widget.onToast(failure.message);
     } catch (_) {
       if (mounted) widget.onToast('保存失败，信件内容仍保留，请重试');
     } finally {
@@ -273,6 +250,7 @@ class ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
   }
 
   void selectPenpal(Json pal) {
+    if (deliveryLocked) return;
     to.text = (pal['emails'] as List).first as String;
     toName = pal['name'] as String;
     edited('');
@@ -321,6 +299,7 @@ class ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
   }
 
   Future<void> pickFiles() async {
+    if (deliveryLocked) return;
     try {
       final result = await FilePicker.pickFiles();
       if (result.isEmpty || !mounted) return;
@@ -372,36 +351,6 @@ class ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
           unawaited(pickFiles());
         },
       ),
-      Text(
-        '以下为原型演示附件，不包含实际文件',
-        style: TextStyle(fontSize: 12, color: context.palette.muted),
-      ),
-      for (final item in [
-        {'name': '河边晚霞.jpg', 'size': '1.8 MB', 'mb': 1.8},
-        {'name': '读书笔记.pdf', 'size': '3.6 MB', 'mb': 3.6},
-        {'name': '原画视频.mov', 'size': '24.5 MB · 超限测试', 'mb': 24.5},
-      ])
-        Panel(
-          onTap: () {
-            attachments.add(Json.from(item));
-            widget.closeDrawer();
-            edited('');
-          },
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  item['name'] as String,
-                  style: const TextStyle(fontSize: 13.5),
-                ),
-              ),
-              Text(
-                item['size'] as String,
-                style: TextStyle(fontSize: 12, color: context.palette.muted),
-              ),
-            ],
-          ),
-        ),
     ], 8),
   );
 
@@ -496,10 +445,10 @@ class ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
                 child: Align(
                   alignment: Alignment.centerRight,
                   child: ActionButton(
-                    busy ? '处理中…' : '发送',
+                    sendLabel,
                     small: true,
                     kind: 'primary',
-                    onTap: busy ? null : () => unawaited(send()),
+                    onTap: canSend ? () => unawaited(send()) : null,
                   ),
                 ),
               ),
@@ -551,10 +500,10 @@ class ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
                           ),
                           const SizedBox(width: 8),
                           ActionButton(
-                            '重试',
+                            status == 'accepted' ? '重试保存' : '重试',
                             small: true,
                             kind: 'primary',
-                            onTap: () => unawaited(send()),
+                            onTap: canSend ? () => unawaited(send()) : null,
                           ),
                         ],
                       ),
@@ -617,6 +566,7 @@ class ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
                     const SizedBox(height: 2),
                     EmailAddressField(
                       controller: to,
+                      readOnly: deliveryLocked,
                       label: '收件人',
                       onChanged: (v) {
                         toName = '';
@@ -721,6 +671,7 @@ class ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
                 ),
                 child: TextField(
                   key: const ValueKey('compose-subject'),
+                  readOnly: deliveryLocked,
                   controller: subject,
                   onChanged: edited,
                   textCapitalization: TextCapitalization.sentences,
@@ -740,6 +691,7 @@ class ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
                 padding: const EdgeInsets.fromLTRB(6, 12, 6, 16),
                 child: TextField(
                   key: const ValueKey('compose-body'),
+                  readOnly: deliveryLocked,
                   controller: body,
                   minLines: 8,
                   maxLines: null,
@@ -780,6 +732,7 @@ class ComposePageState extends State<ComposePage> with WidgetsBindingObserver {
                         'close',
                         label: '移除附件',
                         onTap: () async {
+                          if (deliveryLocked) return;
                           final removed = attachments.removeAt(i);
                           setState(() {});
                           try {
@@ -929,8 +882,17 @@ class _PenpalEditPageState extends State<PenpalEditPage> {
     }
     try {
       await widget.controller.save();
+      var feedback = '已保存';
+      if (backfill) {
+        try {
+          await widget.controller.syncMailbox();
+          feedback = '笔友已保存，已同步最近的白名单来信';
+        } catch (_) {
+          feedback = '笔友已保存，来信同步未完成，可回信箱刷新重试';
+        }
+      }
       if (mounted) {
-        widget.onToast(backfill ? '已保存，历史回溯将在接入邮箱后可用' : '已保存');
+        widget.onToast(feedback);
         widget.onBack();
       }
     } catch (_) {
@@ -1073,9 +1035,9 @@ const providers = [
     'smtp': 'smtp.qq.com',
     'port': '465',
     'guide': [
-      '登录网页版 QQ 邮箱，进入「设置」→「账户」。',
-      '下滑找到「POP3/IMAP/SMTP 服务」。',
-      '开启 IMAP/SMTP 服务并完成短信验证。',
+      '登录网页版 QQ 邮箱，进入「设置」→「账号与安全」→「安全设置」。',
+      '找到 POP3/IMAP/SMTP 第三方服务并开启。',
+      '点击生成授权码，并按提示完成身份验证。',
       '复制生成的 16 位授权码填入本页。',
     ],
   },
@@ -1097,17 +1059,17 @@ const providers = [
     'id': 'gmail',
     'domain': 'gmail.com',
     'name': 'Gmail',
-    'sub': 'OAuth / 应用密码',
+    'sub': '应用专用密码',
     'imap': 'imap.gmail.com',
     'smtp': 'smtp.gmail.com',
     'port': '465',
-    'guide': ['推荐直接使用 OAuth 一键授权。', '手动配置请先开启 Google 两步验证并生成 16 位应用专用密码。'],
+    'guide': ['当前支持应用专用密码，尚未接入 OAuth 登录。', '请先开启 Google 两步验证，并在账号允许时生成应用专用密码。'],
   },
   {
     'id': 'outlook',
     'domain': 'outlook.com',
     'name': 'Outlook',
-    'sub': 'OAuth / IMAP',
+    'sub': 'OAuth 暂未接入',
     'imap': 'outlook.office365.com',
     'smtp': 'smtp-mail.outlook.com',
     'port': '587',
@@ -1150,7 +1112,8 @@ class _BindPageState extends State<BindPage> {
       smtp,
       smtpPort;
   int selected = 0;
-  bool manual = false, ssl = true;
+  bool manual = false, ssl = true, connecting = false;
+  String? connectionError;
   @override
   void initState() {
     super.initState();
@@ -1177,6 +1140,7 @@ class _BindPageState extends State<BindPage> {
   void select(int i) {
     setState(() {
       selected = i;
+      connectionError = null;
       final username = email.text.split('@').first;
       email.text = '$username@${providers[i]['domain']}';
       imap.text = providers[i]['imap'] as String;
@@ -1240,25 +1204,36 @@ class _BindPageState extends State<BindPage> {
       widget.onToast('端口应为 1 到 65535 的数字');
       return;
     }
-    final a = widget.controller.account;
-    a.addAll({
-      'email': email.text.trim(),
-      'provider': providers[selected]['name'],
-      'imapHost': imap.text.trim(),
-      'imapPort': imapPort.text,
-      'smtpHost': smtp.text.trim(),
-      'smtpPort': smtpPort.text,
-      'ssl': ssl,
-      'bound': true,
-      'authExpired': false,
+    if (connecting) return;
+    setState(() {
+      connecting = true;
+      connectionError = null;
     });
-    // This is a UI prototype: credentials are never persisted or transmitted.
     try {
-      await widget.controller.save();
+      await widget.controller.bindAccount({
+        'email': email.text.trim(),
+        'provider': providers[selected]['name'],
+        'imapHost': imap.text.trim(),
+        'imapPort': imapPort.text,
+        'smtpHost': smtp.text.trim(),
+        'smtpPort': smtpPort.text,
+        'ssl': ssl,
+      }, password.text);
       password.clear();
       if (mounted) widget.onDone();
+    } on MailFailure catch (error) {
+      if (mounted) {
+        setState(() => connectionError = error.message);
+        widget.onToast(error.message);
+      }
     } catch (_) {
-      widget.onToast('账号配置保存失败，请重试');
+      if (mounted) {
+        const message = '邮箱绑定失败，请检查安全存储和网络后重试';
+        setState(() => connectionError = message);
+        widget.onToast(message);
+      }
+    } finally {
+      if (mounted) setState(() => connecting = false);
     }
   }
 
@@ -1429,15 +1404,34 @@ class _BindPageState extends State<BindPage> {
                 ], 8),
               ],
               const SizedBox(height: 16),
+              if (connectionError != null) ...[
+                Panel(
+                  highlight: true,
+                  highlightColor: danger,
+                  child: Semantics(
+                    liveRegion: true,
+                    child: SelectableText(
+                      connectionError!,
+                      key: const ValueKey('bind-connection-error'),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        height: 1.6,
+                        color: danger,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               ActionButton(
-                '连接并继续',
+                connecting ? '正在验证邮箱…' : '连接并继续',
                 kind: 'primary',
                 full: true,
-                onTap: () => unawaited(submit()),
+                onTap: connecting ? null : () => unawaited(submit()),
               ),
               const SizedBox(height: 10),
               Text(
-                '当前为本地演示，授权码不会保存或发送。',
+                '授权码经 SSL/TLS 验证后保存在系统安全存储中，不写入普通数据库。请使用邮箱客户端授权码，不是登录密码。',
                 style: TextStyle(fontSize: 11.5, color: p.muted),
               ),
             ],

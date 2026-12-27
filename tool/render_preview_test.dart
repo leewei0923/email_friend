@@ -1,8 +1,8 @@
 // Local visual review: flutter test tool/render_preview_test.dart
 // Uses an installed system font only for rendering; no system fonts are bundled.
+import '../test/support/mail.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
-import 'package:email_friend/data/controller.dart';
 import 'package:email_friend/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -26,8 +26,10 @@ void main() {
     'render review images',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
-      final c = MailController(MemoryStore());
-      await c.initialize(seedJson: File('assets/seed.json').readAsStringSync());
+      final c = testController(MemoryStore());
+      await c.initialize(
+        seedJson: File('test/fixtures/seed.json').readAsStringSync(),
+      );
       final key = GlobalKey();
       await tester.pumpWidget(
         RepaintBoundary(

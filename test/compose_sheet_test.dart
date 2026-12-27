@@ -7,6 +7,7 @@ import 'package:email_friend/ui/editors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/mail.dart';
 import 'support/memory_store.dart';
 import 'support/navigation.dart';
 
@@ -22,8 +23,10 @@ Future<MailController> boot(
 }) async {
   await tester.binding.setSurfaceSize(const Size(390, 844));
   addTearDown(() => tester.binding.setSurfaceSize(null));
-  final c = MailController(store);
-  await c.initialize(seedJson: File('assets/seed.json').readAsStringSync());
+  final c = testController(store);
+  await c.initialize(
+    seedJson: File('test/fixtures/seed.json').readAsStringSync(),
+  );
   c.state['page'] = tab;
   await tester.pumpWidget(MyApp(controller: c));
   await tester.pumpAndSettle();

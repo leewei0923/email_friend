@@ -1,4 +1,4 @@
-package com.example.email_friend
+package com.icenew.emailfriend
 
 import io.flutter.embedding.android.FlutterActivity
 

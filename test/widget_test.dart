@@ -4,6 +4,7 @@ import 'package:email_friend/main.dart';
 import 'package:email_friend/ui/design.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/mail.dart';
 import 'support/memory_store.dart';
 import 'support/navigation.dart';
 
@@ -14,8 +15,10 @@ Future<MailController> boot(
   bool legacyCompare = false,
   String? storedTheme,
 }) async {
-  final c = MailController(MemoryStore());
-  await c.initialize(seedJson: File('assets/seed.json').readAsStringSync());
+  final c = testController(MemoryStore());
+  await c.initialize(
+    seedJson: File('test/fixtures/seed.json').readAsStringSync(),
+  );
   if (legacyCompare) c.state['viewMode'] = 'compare';
   if (storedTheme != null) c.state['theme'] = storedTheme;
   await tester.pumpWidget(MyApp(controller: c));
@@ -193,7 +196,7 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(390, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final c = await boot(tester);
-      c.sim['sendSim'] = 'network';
+      (c.state['sim'] as Map)['sendSim'] = 'network';
       await tester.tap(find.text('写信'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).at(0), 'chenmo@gmail.com');
@@ -203,7 +206,7 @@ void main() {
       final failed = c.drafts.where((d) => d['body'] == '测试发送失败时保留这封信。').single;
       expect(failed['status'], 'network');
       expect(find.text('网络断开未发出'), findsOneWidget);
-      c.sim['sendSim'] = 'ok';
+      (c.state['sim'] as Map)['sendSim'] = 'ok';
       await tester.tap(find.text('发送'));
       await tester.pumpAndSettle();
       expect(c.drafts.any((d) => d['id'] == failed['id']), false);
@@ -327,6 +330,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.ensureVisible(parts(0).first);
       await tester.enterText(parts(0).first, 'updated');
+      await tester.enterText(
+        find.widgetWithText(TextField, '授权码 / 应用专用密码'),
+        'fictional-test-authorization',
+      );
       await tester.ensureVisible(find.text('连接并继续'));
       await tester.tap(find.text('连接并继续'));
       await tester.pumpAndSettle();
@@ -370,7 +377,7 @@ void main() {
       await tapText('草稿箱');
       await back();
       await tapText('邮箱账号与同步设置');
-      expect(find.byType(PillToggle), findsOneWidget);
+      expect(find.text('前台收信频率'), findsOneWidget);
       await back();
       await tapText('重新绑定 / 切换账号');
       expect(find.text('绑定邮箱'), findsOneWidget);

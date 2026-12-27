@@ -1,8 +1,9 @@
 // flutter test tool/render_mock_mail_test.dart
+import '../test/support/mail.dart';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:email_friend/data/controller.dart';
 import 'package:email_friend/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -23,9 +24,18 @@ void main() {
           ))
           .load();
     }
-    final c = MailController(MemoryStore());
-    await c.initialize(seedJson: File('assets/seed.json').readAsStringSync());
-    await c.importDemoData();
+    final c = testController(MemoryStore());
+    final seed =
+        jsonDecode(File('test/fixtures/seed.json').readAsStringSync()) as Map;
+    final mock =
+        jsonDecode(File('test/fixtures/mock_mail.json').readAsStringSync())
+            as Map;
+    for (final name in ['penpals', 'letters', 'drafts']) {
+      final rows = seed[name] as List;
+      final ids = rows.map((row) => row['id']).toSet();
+      rows.addAll((mock[name] as List).where((row) => ids.add(row['id'])));
+    }
+    await c.initialize(seedJson: jsonEncode(seed));
     final key = GlobalKey();
     await tester.pumpWidget(
       RepaintBoundary(

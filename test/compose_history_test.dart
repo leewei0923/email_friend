@@ -7,6 +7,7 @@ import 'package:email_friend/ui/design.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/mail.dart';
 import 'support/memory_store.dart';
 
 Finder get preview => find.byType(ComposeHistoryPreview);
@@ -21,8 +22,10 @@ Future<MailController> compose(
 }) async {
   await tester.binding.setSurfaceSize(const Size(390, 844));
   addTearDown(() => tester.binding.setSurfaceSize(null));
-  final c = MailController(MemoryStore());
-  await c.initialize(seedJson: File('assets/seed.json').readAsStringSync());
+  final c = testController(MemoryStore());
+  await c.initialize(
+    seedJson: File('test/fixtures/seed.json').readAsStringSync(),
+  );
   final template = c.letters.first;
   c.state['letters'] = [
     {
@@ -168,9 +171,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(preview, findsNothing);
       await c.flush();
-      final restored = MailController(c.store);
+      final restored = testController(c.store);
       await restored.initialize(
-        seedJson: File('assets/seed.json').readAsStringSync(),
+        seedJson: File('test/fixtures/seed.json').readAsStringSync(),
       );
       expect(restored.drafts.single['body'], '看完历史后，继续写新信。');
       expect(

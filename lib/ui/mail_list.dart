@@ -63,6 +63,19 @@ class MailListRow extends StatelessWidget {
                               color: p.ink,
                             ),
                           ),
+                          if (unread)
+                            ExcludeSemantics(
+                              child: CrayonLabel(
+                                '未读',
+                                color: p.accent,
+                                textColor: p.ink,
+                                fontSize: 10,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 5,
+                                ),
+                              ),
+                            ),
                           if (needsReply)
                             CrayonLabel(
                               '需回复',

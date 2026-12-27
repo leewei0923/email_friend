@@ -409,11 +409,13 @@ class EmailAddressField extends StatefulWidget {
     required this.controller,
     this.onChanged,
     this.label = '邮箱',
+    this.readOnly = false,
   });
 
   final TextEditingController controller;
   final ValueChanged<String>? onChanged;
   final String label;
+  final bool readOnly;
 
   @override
   State<EmailAddressField> createState() => _EmailAddressFieldState();
@@ -507,6 +509,7 @@ class _EmailAddressFieldState extends State<EmailAddressField> {
       type: MaterialType.transparency,
       child: TextField(
         controller: controller,
+        readOnly: widget.readOnly,
         focusNode: isDomain ? domainFocus : null,
         onChanged: edited,
         autocorrect: false,
@@ -554,6 +557,7 @@ class _EmailAddressFieldState extends State<EmailAddressField> {
           suffixIcon: isDomain
               ? PopupMenuButton<String>(
                   tooltip: '选择常用邮箱域名',
+                  enabled: !widget.readOnly,
                   padding: EdgeInsets.zero,
                   icon: RotatedBox(
                     quarterTurns: 1,
@@ -619,6 +623,8 @@ class MailField extends StatelessWidget {
       controller: controller,
       onChanged: onChanged,
       obscureText: password,
+      autocorrect: !password,
+      enableSuggestions: !password,
       maxLines: lines,
       keyboardType:
           keyboard ??

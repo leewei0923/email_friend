@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/mail.dart';
 import 'support/memory_store.dart';
 import 'support/navigation.dart';
 
@@ -22,8 +23,10 @@ Future<MailController> boot(
 }) async {
   await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
-  final c = MailController(MemoryStore());
-  await c.initialize(seedJson: File('assets/seed.json').readAsStringSync());
+  final c = testController(MemoryStore());
+  await c.initialize(
+    seedJson: File('test/fixtures/seed.json').readAsStringSync(),
+  );
   await tester.pumpWidget(MyApp(controller: c));
   await tester.pumpAndSettle();
   return c;
@@ -38,6 +41,88 @@ Future<void> menuFor(WidgetTester tester, String sender) async {
 }
 
 void main() {
+  testWidgets('unread actions visibly update the row and survive reopening', (
+    tester,
+  ) async {
+    final c = await boot(tester);
+    final letter = c.receivedLetters.first;
+    final row = find.widgetWithText(MailListRow, '陈默');
+    final unread = find.descendant(of: row, matching: find.text('未读'));
+    expect(unread, findsOneWidget);
+
+    await menuFor(tester, '陈默');
+    await tester.tap(quickAction('已读'));
+    await tester.pumpAndSettle();
+    expect(unread, findsNothing);
+    expect(find.text('已标为已读'), findsOneWidget);
+
+    await menuFor(tester, '陈默');
+    await tester.tap(quickAction('未读'));
+    await tester.pumpAndSettle();
+    expect(letter['unread'], isTrue);
+    expect(unread, findsOneWidget);
+    expect(find.text('已标为未读'), findsOneWidget);
+
+    final restored = testController(c.store);
+    await restored.initialize(
+      seedJson: File('test/fixtures/seed.json').readAsStringSync(),
+    );
+    await tester.pumpWidget(MyApp(controller: restored, key: UniqueKey()));
+    await tester.pumpAndSettle();
+    expect(unread, findsOneWidget);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('返回'));
+    await tester.pumpAndSettle();
+    expect(unread, findsNothing);
+    await restored.flush();
+    final reopened = testController(c.store);
+    await reopened.initialize(
+      seedJson: File('test/fixtures/seed.json').readAsStringSync(),
+    );
+    expect(
+      reopened.letters.firstWhere((l) => l['id'] == letter['id'])['unread'],
+      isFalse,
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('failed unread action keeps the read state and can retry', (
+    tester,
+  ) async {
+    final c = await boot(tester);
+    final letter = c.receivedLetters.first;
+    await c.updateLetter(letter['id'] as String, {'unread': false});
+    await tester.pumpAndSettle();
+    final row = find.widgetWithText(MailListRow, '陈默');
+    final unread = find.descendant(of: row, matching: find.text('未读'));
+    await menuFor(tester, '陈默');
+    (c.store as MemoryStore).failNext = true;
+    await tester.tap(quickAction('未读'));
+    await tester.pumpAndSettle();
+    expect(letter['unread'], isFalse);
+    expect(unread, findsNothing);
+    expect(find.text('已标为未读'), findsNothing);
+    expect(find.text('操作保存失败，信件保持原样，请重试'), findsOneWidget);
+    final restored = testController(c.store);
+    await restored.initialize(
+      seedJson: File('test/fixtures/seed.json').readAsStringSync(),
+    );
+    expect(
+      restored.letters.firstWhere((l) => l['id'] == letter['id'])['unread'],
+      isFalse,
+    );
+
+    await menuFor(tester, '陈默');
+    await tester.tap(quickAction('未读'));
+    await tester.pumpAndSettle();
+    expect(unread, findsOneWidget);
+    expect(find.text('已标为未读'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
     'long press keeps tap-to-read and exposes stateful mail actions',
     (tester) async {

@@ -7,14 +7,17 @@ import 'package:email_friend/ui/design.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/mail.dart';
 import 'support/memory_store.dart';
 import 'support/navigation.dart';
 
 Future<MailController> _boot(WidgetTester tester, MemoryStore store) async {
   await tester.binding.setSurfaceSize(const Size(320, 800));
   addTearDown(() => tester.binding.setSurfaceSize(null));
-  final c = MailController(store);
-  await c.initialize(seedJson: File('assets/seed.json').readAsStringSync());
+  final c = testController(store);
+  await c.initialize(
+    seedJson: File('test/fixtures/seed.json').readAsStringSync(),
+  );
   return c;
 }
 
@@ -135,8 +138,10 @@ void main() {
       expect(await store.getBlob('sent-file'), orderedEquals([1, 2, 3]));
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpWidget(const SizedBox());
-      final restored = MailController(store);
-      await restored.initialize();
+      final restored = testController(store);
+      await restored.initialize(
+        seedJson: File('test/fixtures/seed.json').readAsStringSync(),
+      );
       expect(restored.sentLetters.single['body'], '<你好> & 一封寄出的信');
       expect(restored.receivedLetters.length, 5);
       await tester.pumpWidget(MyApp(controller: restored));

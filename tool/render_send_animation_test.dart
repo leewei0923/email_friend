@@ -1,8 +1,8 @@
 // Local visual review: flutter test tool/render_send_animation_test.dart
+import '../test/support/mail.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:email_friend/data/controller.dart';
 import 'package:email_friend/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -22,8 +22,10 @@ void main() {
           ))
           .load();
     }
-    final c = MailController(MemoryStore());
-    await c.initialize(seedJson: File('assets/seed.json').readAsStringSync());
+    final c = testController(MemoryStore());
+    await c.initialize(
+      seedJson: File('test/fixtures/seed.json').readAsStringSync(),
+    );
     final key = GlobalKey();
     await tester.pumpWidget(
       RepaintBoundary(

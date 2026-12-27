@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../data/controller.dart';
 import '../data/storage.dart';
 import 'design.dart';
+import 'letter_body.dart';
 
 /// A nonmodal reference window; all draft fields remain mounted and editable.
 class ComposeHistoryPreview extends StatefulWidget {
@@ -440,7 +441,7 @@ class _ComposeHistoryPreviewState extends State<ComposeHistoryPreview> {
               ),
               const SizedBox(height: 3),
               Text(
-                letter['preview'] as String? ?? '',
+                letterPreview(letter),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 12, color: p.secondary, height: 1.6),
@@ -481,7 +482,11 @@ class _ComposeHistoryPreviewState extends State<ComposeHistoryPreview> {
       ),
       const SizedBox(height: 14),
       SelectableText(
-        letter['body'] as String? ?? letter['preview'] as String? ?? '',
+        letter['direction'] == 'sent'
+            ? letter['body'] as String? ?? letter['preview'] as String? ?? ''
+            : cleanLetterBody(
+                letter['body'] as String? ?? letter['preview'] as String? ?? '',
+              ),
         style: TextStyle(fontSize: 13, color: p.ink, height: 1.8),
       ),
       for (final attachment in letter['attachments'] as List? ?? [])

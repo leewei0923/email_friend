@@ -1,9 +1,9 @@
 // flutter test tool/render_paper_overlays_test.dart
 // Render actual Flutter overlays with demo data, without packaging the app.
+import '../test/support/mail.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:email_friend/data/controller.dart';
 import 'package:email_friend/main.dart';
 import 'package:email_friend/ui/design.dart';
 import 'package:email_friend/ui/mail_list.dart';
@@ -39,9 +39,9 @@ void main() {
         try {
           await tester.binding.setSurfaceSize(const Size(390, 844));
           addTearDown(() => tester.binding.setSurfaceSize(null));
-          final c = MailController(MemoryStore());
+          final c = testController(MemoryStore());
           await c.initialize(
-            seedJson: File('assets/seed.json').readAsStringSync(),
+            seedJson: File('test/fixtures/seed.json').readAsStringSync(),
           );
           c.state['theme'] = palette.id;
           final key = GlobalKey();

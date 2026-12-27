@@ -102,7 +102,7 @@ class _LetterImageState extends State<LetterImage> {
               if (data == null) {
                 return placeholder(
                   widget.attachment['blobId'] == null
-                      ? '演示图片，暂无预览'
+                      ? '图片尚未下载，点击保存图片获取原图'
                       : '图片尚未下载到本机',
                 );
               }

@@ -46,7 +46,9 @@ Future<_CountingController> _boot(WidgetTester tester) async {
   await tester.binding.setSurfaceSize(const Size(800, 700));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   final c = _CountingController();
-  await c.initialize(seedJson: File('assets/seed.json').readAsStringSync());
+  await c.initialize(
+    seedJson: File('test/fixtures/seed.json').readAsStringSync(),
+  );
   await tester.pumpWidget(
     MaterialApp(
       home: PhoneSurface(

@@ -1,10 +1,10 @@
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:email_friend/data/controller.dart';
 import 'package:email_friend/data/storage.dart';
 import 'package:email_friend/data/storage_sqlite.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'support/mail.dart';
 import 'support/memory_store.dart';
 
 void main() {
@@ -56,8 +56,10 @@ void main() {
     'controller saves diffs, retries failed writes and never reseeds empty lists',
     () async {
       final store = MemoryStore();
-      final c = MailController(store);
-      await c.initialize();
+      final c = testController(store);
+      await c.initialize(
+        seedJson: File('test/fixtures/seed.json').readAsStringSync(),
+      );
       final originalWrites = store.writes;
       await c.save();
       expect(store.writes, originalWrites);
@@ -72,8 +74,10 @@ void main() {
       c.state['letters'] = <Json>[];
       c.state['drafts'] = <Json>[];
       await c.save();
-      final restored = MailController(store);
-      await restored.initialize();
+      final restored = testController(store);
+      await restored.initialize(
+        seedJson: File('test/fixtures/seed.json').readAsStringSync(),
+      );
       expect(restored.state['theme'], 'mint');
       expect(restored.penpals, isEmpty);
       expect(restored.letters, isEmpty);
@@ -84,8 +88,10 @@ void main() {
     'draft deletion rolls back on failure and cleans attachments after commit',
     () async {
       final store = MemoryStore();
-      final c = MailController(store);
-      await c.initialize();
+      final c = testController(store);
+      await c.initialize(
+        seedJson: File('test/fixtures/seed.json').readAsStringSync(),
+      );
       c.drafts.first['attachments'] = [
         {'blobId': 'saved_file'},
       ];

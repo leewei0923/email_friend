@@ -10,6 +10,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/mail.dart';
 import 'support/memory_store.dart';
 import 'support/navigation.dart';
 
@@ -19,8 +20,10 @@ Future<MailController> boot(
 }) async {
   await tester.binding.setSurfaceSize(const Size(390, 844));
   addTearDown(() => tester.binding.setSurfaceSize(null));
-  final c = MailController(MemoryStore());
-  await c.initialize(seedJson: File('assets/seed.json').readAsStringSync());
+  final c = testController(MemoryStore());
+  await c.initialize(
+    seedJson: File('test/fixtures/seed.json').readAsStringSync(),
+  );
   configure?.call(c);
   await c.save();
   await tester.pumpWidget(MyApp(controller: c));
@@ -77,9 +80,9 @@ void main() {
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
     await c.flush();
-    final restored = MailController(c.store);
+    final restored = testController(c.store);
     await restored.initialize(
-      seedJson: File('assets/seed.json').readAsStringSync(),
+      seedJson: File('test/fixtures/seed.json').readAsStringSync(),
     );
     expect([for (final l in restored.letters) l['unread']], before);
     expect(tester.takeException(), isNull);
@@ -108,7 +111,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ReceivedLettersPrompt), findsNothing);
     expect(find.text(first['subject'] as String), findsOneWidget);
-    expect(first['unread'], false);
+    expect(
+      c.letters.firstWhere((row) => row['id'] == first['id'])['unread'],
+      false,
+    );
     expect(pending.skip(1).every((l) => l['unread'] == true), isTrue);
     expect(c.letters[1]['unread'], true);
     await c.flush();
@@ -236,7 +242,7 @@ void main() {
     await boot(tester, configure: (c) => c.account['authExpired'] = true);
     await refreshInbox(tester);
     expect(find.byType(ReceivedLettersPrompt), findsNothing);
-    expect(find.text('请先点击横幅重新连接邮箱'), findsOneWidget);
+    expect(find.text('请先重新授权 QQ 邮箱'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
   });
 

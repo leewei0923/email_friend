@@ -44,7 +44,7 @@ extension _MailScreens on _MailAppState {
     builder: (rowContext) => MailListRow(
       sender: l['fromName'] as String,
       subject: l['subject'] as String,
-      preview: l['preview'] as String,
+      preview: letterPreview(l),
       time: l['time'] as String,
       unread: l['unread'] == true,
       starred: l['starred'] == true,
@@ -72,22 +72,14 @@ extension _MailScreens on _MailAppState {
                     style: TextStyle(fontSize: 12.5, color: warn),
                   ),
                 ),
-                TextAction(
-                  '重连',
-                  color: warn,
-                  onTap: () {
-                    c.account['authExpired'] = false;
-                    c.changed();
-                    toast('演示授权已恢复');
-                  },
-                ),
+                TextAction('重连', color: warn, onTap: () => go('bind')),
               ],
             ),
           ),
         ),
       PageScroll(
         key: const PageStorageKey('inbox-scroll'),
-        child: emptyMode == 'emptyNoPenpal'
+        child: emptyMode == 'emptyNoPenpal' || c.penpals.isEmpty
             ? empty(context, '还没有添加笔友', '不会拉取或展示完整收件箱。添加第一位笔友后，只放行对方来信。', [
                 ActionButton(
                   '添加第一位笔友',
@@ -184,45 +176,42 @@ extension _MailScreens on _MailAppState {
       ],
     ),
   );
-  void triggerSync() {
+  Future<void> triggerSync({bool showNotice = true}) async {
     if (c.account['authExpired'] == true) {
-      toast('请先点击横幅重新连接邮箱');
+      if (showNotice) toast('请先重新授权 QQ 邮箱');
       return;
     }
     if (syncing || receivedNoticeVisible) return;
     final visit = pageVisit;
     change(() => syncing = true);
+    final animation = Completer<void>();
     syncTimer?.cancel();
-    syncTimer = Timer(const Duration(milliseconds: 850), () {
+    syncTimer = Timer(const Duration(milliseconds: 850), animation.complete);
+    try {
+      final unreadIds = await c.syncMailbox();
+      await animation.future;
       if (!mounted) return;
       change(() => syncing = false);
-      c.sync['lastText'] = '刚刚同步';
-      c.changed();
-      // Sync remains a demo: report pending unread mail, never invent arrivals.
-      // A completed background refresh must not interrupt another page or form.
-      if (page != 'inbox' ||
+      if (!showNotice ||
+          page != 'inbox' ||
           pageVisit != visit ||
           drawer != null ||
           quickMail != null) {
         return;
       }
-      if (c.account['authExpired'] == true) {
-        toast('邮箱授权已失效，请重新连接');
-        return;
-      }
-      final unreadIds = emptyMode == 'normal'
-          ? c.inboxLetters
-                .where((letter) => letter['unread'] == true)
-                .map((letter) => letter['id'] as String)
-                .toList()
-          : <String>[];
       toastTimer?.cancel();
       change(() {
         toastText = null;
-        receivedNoticeIds = unreadIds;
+        receivedNoticeIds = emptyMode == 'normal' ? unreadIds : [];
         receivedNoticeVisible = true;
       });
-    });
+    } on MailFailure catch (error) {
+      if (mounted && showNotice) toast(error.message);
+    } catch (_) {
+      if (mounted && showNotice) toast('同步未完成，本地信件保持原样，请稍后重试');
+    } finally {
+      if (mounted) change(() => syncing = false);
+    }
   }
 
   Widget read(BuildContext context) {
@@ -281,6 +270,15 @@ extension _MailScreens on _MailAppState {
                   ? Panel(
                       child: HtmlWidget(
                         l['rawHtml'] as String,
+                        customWidgetBuilder: (element) =>
+                            [
+                              'img',
+                              'video',
+                              'audio',
+                              'iframe',
+                            ].contains(element.localName)
+                            ? const Text('远程媒体已隐藏，可从附件下载原文件')
+                            : null,
                         textStyle: const TextStyle(
                           fontFamily: 'Consolas',
                           fontSize: 11.5,
@@ -370,7 +368,7 @@ extension _MailScreens on _MailAppState {
                                 vertical: 10,
                               ),
                               child: Text(
-                                '发件：${l['fromEmail']}\n收件：${l['toEmail']}\n已剥离历史引用与签名档',
+                                '发件：${l['fromEmail']}\n收件：${l['toEmail']}\n正文以纯文本显示',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: p.secondary,
@@ -387,7 +385,9 @@ extension _MailScreens on _MailAppState {
                           ),
                           const SizedBox(height: 28),
                           SelectableText(
-                            l['body'] as String,
+                            isSent
+                                ? l['body'] as String
+                                : cleanLetterBody(l['body'] as String),
                             style: const TextStyle(
                               fontSize: 16,
                               height: 1.95,
@@ -489,24 +489,23 @@ extension _MailScreens on _MailAppState {
   }
 
   Future<void> saveAttachment(Json attachment) async {
-    if (attachment['blobId'] == null) {
-      toast('这是演示附件，原型未提供文件内容');
-      return;
-    }
+    final letter = c.letters
+        .where((row) => row['id'] == currentLetter)
+        .firstOrNull;
+    if (letter == null) return;
     try {
-      final bytes = await c.store.getBlob(attachment['blobId'] as String);
-      if (bytes == null) {
-        toast('附件尚未下载到本机');
-        return;
-      }
+      final bytes = await c.attachmentBytes(letter, attachment);
+      if (!mounted) return;
       final path = await FilePicker.saveFile(
         fileName: attachment['name'] as String,
         bytes: bytes,
         dialogTitle: '保存附件',
       );
-      if (path != null) toast('已保存附件');
+      if (mounted && path != null) toast('已保存附件');
+    } on MailFailure catch (error) {
+      if (mounted) toast(error.message);
     } catch (_) {
-      toast('保存附件失败，请重试');
+      if (mounted) toast('保存附件失败，请重试');
     }
   }
 
@@ -721,7 +720,7 @@ extension _MailScreens on _MailAppState {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            letter['preview'] as String,
+                            letterPreview(letter),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -1186,7 +1185,7 @@ extension _MailScreens on _MailAppState {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'IMAP / SMTP · ${c.account['authExpired'] == true ? '授权已失效' : '正常'}',
+                          'IMAP / SMTP · ${c.account['authExpired'] == true ? '需要重新授权' : '已绑定，诊断可验证连接'}',
                           style: TextStyle(fontSize: 12, color: p.muted),
                         ),
                       ],
@@ -1196,7 +1195,7 @@ extension _MailScreens on _MailAppState {
                     '诊断连接',
                     small: true,
                     kind: 'tint',
-                    onTap: () => toast('当前为本地演示，尚未连接邮箱服务器'),
+                    onTap: () => unawaited(diagnoseConnection()),
                   ),
                 ],
               ),
@@ -1206,7 +1205,7 @@ extension _MailScreens on _MailAppState {
               Panel(
                 child: Row(
                   children: [
-                    const Expanded(child: Text('收信频率')),
+                    const Expanded(child: Text('前台收信频率')),
                     DropdownButtonHideUnderline(
                       child: DropdownButton<String>(
                         value: c.sync['freq'] as String,
@@ -1232,32 +1231,14 @@ extension _MailScreens on _MailAppState {
                   ],
                 ),
               ),
-              Panel(
-                child: Row(
-                  children: [
-                    const Expanded(child: Text('仅 Wi-Fi 下载附件')),
-                    PillToggle(
-                      value: c.sync['wifiOnly'] == true,
-                      label: '仅 Wi-Fi 下载附件',
-                      onChanged: (v) {
-                        c.sync['wifiOnly'] = v;
-                        c.changed();
-                      },
-                    ),
-                  ],
-                ),
+              Text(
+                '附件按需下载，点击保存时会使用当前网络。',
+                style: TextStyle(fontSize: 12, color: p.muted),
               ),
             ], 8),
             const SectionLabel('账号操作'),
             columnGap([
-              Panel(
-                onTap: () {
-                  c.account['authExpired'] = false;
-                  c.changed();
-                  toast('演示授权已恢复');
-                },
-                child: const Text('重新授权'),
-              ),
+              Panel(onTap: () => go('bind'), child: const Text('重新授权')),
               Panel(
                 onTap: () => confirm(
                   '清除本地缓存',
@@ -1296,10 +1277,15 @@ extension _MailScreens on _MailAppState {
                 onTap: () => confirm(
                   '解绑账号',
                   '仅解除本应用与当前邮箱的连接。邮箱服务器上的原邮件不会被删除。',
-                  () {
-                    c.account['bound'] = false;
-                    c.changed();
-                    go('bind');
+                  () async {
+                    try {
+                      await c.unbindAccount();
+                      if (mounted) go('bind');
+                    } on MailFailure catch (error) {
+                      if (mounted) toast(error.message);
+                    } catch (_) {
+                      if (mounted) toast('解绑保存失败，请重试');
+                    }
                   },
                   destructive: true,
                   ok: '解绑',
@@ -1309,34 +1295,8 @@ extension _MailScreens on _MailAppState {
             ], 8),
             const SectionLabel('本地存储'),
             Panel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text('演示数据'),
-                  const SizedBox(height: 6),
-                  Text(
-                    '补充笔友、往来信件和草稿，看看不同内容的展示效果。现有记录会保留，重复点击不会重复添加。',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: p.secondary,
-                      height: 1.7,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  ActionButton(
-                    importingDemo ? '正在添加…' : '补充演示数据',
-                    kind: 'primary',
-                    onTap: importingDemo
-                        ? null
-                        : () => unawaited(importDemoData()),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Panel(
               child: Text(
-                '${c.store.engine} · 正文与附件独立保存\n演示模式 · 邮箱收发尚未接入服务器',
+                '${c.store.engine} · 正文与附件独立保存\n${c.transport.supported ? 'QQ 邮箱通过 SSL/TLS 收发，授权码保存在系统安全存储中' : '浏览器仅提供本地功能，请使用原生客户端连接邮箱'}',
                 style: TextStyle(fontSize: 12, color: p.secondary, height: 1.7),
               ),
             ),

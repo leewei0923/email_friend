@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/mail.dart';
 import 'support/memory_store.dart';
 import 'support/navigation.dart';
 
@@ -483,9 +484,9 @@ void main() {
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    final controller = MailController(MemoryStore());
+    final controller = testController(MemoryStore());
     await controller.initialize(
-      seedJson: File('assets/seed.json').readAsStringSync(),
+      seedJson: File('test/fixtures/seed.json').readAsStringSync(),
     );
     await tester.pumpWidget(MyApp(controller: controller));
     await tester.pumpAndSettle();
@@ -699,9 +700,9 @@ void main() {
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      final controller = MailController(MemoryStore());
+      final controller = testController(MemoryStore());
       await controller.initialize(
-        seedJson: File('assets/seed.json').readAsStringSync(),
+        seedJson: File('test/fixtures/seed.json').readAsStringSync(),
       );
       await tester.pumpWidget(MyApp(controller: controller));
       await tester.pumpAndSettle();
@@ -737,9 +738,9 @@ void main() {
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    final controller = MailController(MemoryStore());
+    final controller = testController(MemoryStore());
     await controller.initialize(
-      seedJson: File('assets/seed.json').readAsStringSync(),
+      seedJson: File('test/fixtures/seed.json').readAsStringSync(),
     );
     await tester.pumpWidget(MyApp(controller: controller));
     await tester.pumpAndSettle();
@@ -770,9 +771,9 @@ void main() {
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    final controller = MailController(MemoryStore());
+    final controller = testController(MemoryStore());
     await controller.initialize(
-      seedJson: File('assets/seed.json').readAsStringSync(),
+      seedJson: File('test/fixtures/seed.json').readAsStringSync(),
     );
     await tester.pumpWidget(MyApp(controller: controller));
     await tester.pumpAndSettle();

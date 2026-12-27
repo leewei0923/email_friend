@@ -1,10 +1,13 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:email_friend/data/controller.dart';
 import 'package:email_friend/main.dart';
+import 'package:email_friend/ui/editors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/mail.dart';
 import 'support/memory_store.dart';
 
 Finder get body => find.byKey(const ValueKey('compose-body'));
@@ -14,8 +17,10 @@ Finder get counter => find.byKey(const ValueKey('compose-character-count'));
 Future<MailController> boot(WidgetTester tester, MemoryStore store) async {
   await tester.binding.setSurfaceSize(const Size(390, 844));
   addTearDown(() => tester.binding.setSurfaceSize(null));
-  final c = MailController(store);
-  await c.initialize(seedJson: File('assets/seed.json').readAsStringSync());
+  final c = testController(store);
+  await c.initialize(
+    seedJson: File('test/fixtures/seed.json').readAsStringSync(),
+  );
   await tester.pumpWidget(MyApp(controller: c));
   await tester.pumpAndSettle();
   await tester.tap(find.text('写信'));
@@ -87,11 +92,19 @@ void main() {
     final c = await boot(tester, store);
     await tester.tap(find.bySemanticsLabel('添加图片或附件'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('河边晚霞.jpg'));
+    expect(find.text('河边晚霞.jpg'), findsNothing);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.pump(const Duration(milliseconds: 600));
+    await store.putBlob('actual-file', Uint8List.fromList([1, 2, 3]));
+    final editor = tester.state<ComposePageState>(find.byType(ComposePage));
+    editor.attachments.add({
+      'name': 'note.bin',
+      'size': '3 B',
+      'blobId': 'actual-file',
+    });
+    await editor.persist();
     await tester.pumpAndSettle();
-    expect((c.drafts.first['attachments'] as List).single['name'], '河边晚霞.jpg');
+    expect((c.drafts.first['attachments'] as List).single['name'], 'note.bin');
     await tester.enterText(body, '保存失败后继续写。');
     store.failNext = true;
     await tester.pump(const Duration(milliseconds: 600));

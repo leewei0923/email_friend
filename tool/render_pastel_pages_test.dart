@@ -1,9 +1,9 @@
 // flutter test tool/render_pastel_pages_test.dart
 // Generates real Flutter page previews; only demo data and a local font are used.
+import '../test/support/mail.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:email_friend/data/controller.dart';
 import 'package:email_friend/main.dart';
 import 'package:email_friend/ui/design.dart';
 import 'package:flutter/material.dart';
@@ -32,9 +32,9 @@ void main() {
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(390, 844));
         addTearDown(() => tester.binding.setSurfaceSize(null));
-        final c = MailController(MemoryStore());
+        final c = testController(MemoryStore());
         await c.initialize(
-          seedJson: File('assets/seed.json').readAsStringSync(),
+          seedJson: File('test/fixtures/seed.json').readAsStringSync(),
         );
         c.state['theme'] = palette.id;
         final key = GlobalKey();

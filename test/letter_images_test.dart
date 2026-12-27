@@ -8,6 +8,7 @@ import 'package:email_friend/ui/letter_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/mail.dart';
 import 'support/memory_store.dart';
 
 class ImageStore extends MemoryStore {
@@ -41,16 +42,21 @@ Future<MailController> readLetter(
 }) async {
   await tester.binding.setSurfaceSize(const Size(320, 844));
   addTearDown(() => tester.binding.setSurfaceSize(null));
-  final c = MailController(store);
-  await c.initialize(seedJson: File('assets/seed.json').readAsStringSync());
-  c.state['page'] = 'read';
+  final c = testController(store);
+  await c.initialize(
+    seedJson: File('test/fixtures/seed.json').readAsStringSync(),
+  );
   c.letters.first.addAll({
-    'direction': sent ? 'sent' : 'received',
+    'direction': 'received',
     'toName': '林远',
     'body': '正文中的文字。',
     'attachments': attachments,
   });
   await tester.pumpWidget(MyApp(controller: c));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(c.letters.first['fromName'] as String));
+  c.letters.first['direction'] = sent ? 'sent' : 'received';
+  c.changed();
   await tester.pumpAndSettle();
   addTearDown(() async {
     await tester.pumpWidget(const SizedBox());
@@ -104,7 +110,7 @@ void main() {
         );
         await tester.tap(find.text('笔记.pdf'));
         await tester.pumpAndSettle();
-        expect(find.text('这是演示附件，原型未提供文件内容'), findsOneWidget);
+        expect(find.text('附件缺少文件内容，请重新选择实际文件'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
@@ -131,7 +137,7 @@ void main() {
       }
     });
     await tester.pumpAndSettle();
-    expect(find.text('演示图片，暂无预览'), findsOneWidget);
+    expect(find.text('图片尚未下载，点击保存图片获取原图'), findsOneWidget);
     expect(find.text('图片尚未下载到本机'), findsOneWidget);
     expect(find.text('图片读取失败，仍可尝试保存原文件'), findsOneWidget);
     expect(find.text('图片无法预览，仍可保存原文件'), findsOneWidget);
@@ -140,7 +146,7 @@ void main() {
     await tester.ensureVisible(find.text('保存图片').first);
     await tester.tap(find.text('保存图片').first);
     await tester.pumpAndSettle();
-    expect(find.text('这是演示附件，原型未提供文件内容'), findsOneWidget);
+    expect(find.text('附件缺少文件内容，请重新选择实际文件'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

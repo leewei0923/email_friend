@@ -9,6 +9,7 @@ import 'package:email_friend/data/controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/mail.dart';
 import 'support/memory_store.dart';
 import 'support/navigation.dart';
 
@@ -27,8 +28,10 @@ Future<MailController> _compose(
   tester.platformDispatcher.accessibilityFeaturesTestValue =
       FakeAccessibilityFeatures(disableAnimations: reducedMotion);
   addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-  final c = MailController(store);
-  await c.initialize(seedJson: File('assets/seed.json').readAsStringSync());
+  final c = testController(store);
+  await c.initialize(
+    seedJson: File('test/fixtures/seed.json').readAsStringSync(),
+  );
   await tester.pumpWidget(MyApp(controller: c));
   await tester.pumpAndSettle();
   await tester.tap(find.text('写信'));

@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-seed = json.loads((ROOT / "assets/seed.json").read_text(encoding="utf-8"))
+seed = json.loads((ROOT / "test/fixtures/seed.json").read_text(encoding="utf-8"))
 penpals = copy.deepcopy(seed["penpals"]) + [
     {"id": "mock-pal-wenning", "name": "温宁", "emails": ["wenning@letters.example", "wenning.notes@letters.example"], "keyword": "远方", "paused": False},
     {"id": "mock-pal-linyu", "name": "林屿", "emails": ["linyu@postcards.example"], "keyword": "照片", "paused": False},
@@ -116,5 +116,5 @@ for index, (status, subject, reason) in enumerate([
     drafts.append({"id": f"mock-draft-{index + 1}", "mock": True, "toEmail": pal["emails"][0], "toName": pal["name"], "subject": subject, "body": "刚泡好一杯茶，想把这几天的小事写给你。\n\n窗外的树叶少了一些，街角的花店倒是换上了新的花束。等这封信写完，再把后面的故事慢慢讲给你听。", "savedAt": f"12月{26 - index}日 08:30", "status": status, "reason": reason, "attachments": [{"name": "旅行照片合集.zip", "size": "24.5 MB", "kind": "doc", "mb": 24.5}] if status == "size" else []})
 
 output = {"penpals": penpals, "letters": sorted(letters, key=lambda letter: letter["fullTime"], reverse=True), "drafts": drafts}
-(ROOT / "assets/mock_mail.json").write_text(json.dumps(output, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+(ROOT / "test/fixtures/mock_mail.json").write_text(json.dumps(output, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 print(f"Generated {len(penpals)} penpals, {len(letters)} letters, {len(drafts)} drafts")

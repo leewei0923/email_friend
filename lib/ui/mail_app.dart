@@ -7,6 +7,7 @@ import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart
 import '../data/controller.dart';
 import '../data/capacity.dart';
 import '../data/storage.dart';
+import '../data/mail_transport.dart';
 import 'design.dart';
 import 'editors.dart';
 import 'mail_list.dart';
@@ -16,6 +17,7 @@ import 'received_letters_prompt.dart';
 import 'paper_overlays.dart';
 import 'letter_postmark.dart';
 import 'letter_image.dart';
+import 'letter_body.dart';
 
 part 'screens.dart';
 
@@ -28,10 +30,7 @@ class MailApp extends StatefulWidget {
 
 class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
   MailController get c => widget.controller;
-  String page = 'inbox',
-      currentLetter = 'l1',
-      search = '',
-      emptyMode = 'normal';
+  String page = 'inbox', currentLetter = '', search = '', emptyMode = 'normal';
   String? editingId, currentPenpal, toastText;
   String readReturnPage = 'inbox',
       editReturnPage = 'penpals',
@@ -43,7 +42,6 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
   bool sending = false, sentNoticeVisible = false;
   String sentRecipient = '';
   bool penpalHistorySent = false;
-  bool importingDemo = false;
   List<String> receivedNoticeIds = [];
   bool receivedNoticeVisible = false;
   WidgetBuilder? drawer;
@@ -53,7 +51,8 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
   ({Json letter, Rect anchor})? quickMail;
   ({String id, Json before, String message})? undoMail;
   bool mailActionBusy = false, undoBusy = false, showRemovedLetters = false;
-  Timer? toastTimer, syncTimer, sentNoticeTimer, undoTimer;
+  Timer? toastTimer, syncTimer, sentNoticeTimer, undoTimer, autoSyncTimer;
+  bool foreground = true, diagnosing = false;
   final pageTrail = <String>[];
   AppPageMotion pageMotion = AppPageMotion.push;
   int pageVisit = 0;
@@ -65,6 +64,12 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
     page = c.state['page'] as String;
     c.addListener(refresh);
     WidgetsBinding.instance.addObserver(this);
+    if (c.autoSync) {
+      autoSyncTimer = Timer.periodic(
+        const Duration(minutes: 1),
+        (_) => checkAutoSync(),
+      );
+    }
   }
 
   void refresh() {
@@ -74,6 +79,8 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
   void change(VoidCallback action) => setState(action);
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    foreground = state == AppLifecycleState.resumed;
+    if (foreground) checkAutoSync();
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
       unawaited(c.flush());
@@ -88,6 +95,7 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
     syncTimer?.cancel();
     sentNoticeTimer?.cancel();
     undoTimer?.cancel();
+    autoSyncTimer?.cancel();
     searchController.dispose();
     super.dispose();
   }
@@ -98,6 +106,43 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
     toastTimer = Timer(const Duration(milliseconds: 2200), () {
       if (mounted) setState(() => toastText = null);
     });
+  }
+
+  void checkAutoSync() {
+    if (!c.autoSync ||
+        !foreground ||
+        c.account['bound'] != true ||
+        c.account['authExpired'] == true ||
+        !c.transport.supported) {
+      return;
+    }
+    final minutes = switch (c.sync['freq']) {
+      '每 15 分钟' => 15,
+      '每 30 分钟' => 30,
+      '每小时' => 60,
+      _ => null,
+    };
+    if (minutes == null) return;
+    final last = DateTime.tryParse(c.sync['lastAt'] as String? ?? '');
+    if (last == null || DateTime.now().difference(last).inMinutes >= minutes) {
+      unawaited(triggerSync(showNotice: false));
+    }
+  }
+
+  Future<void> diagnoseConnection() async {
+    if (diagnosing) return;
+    diagnosing = true;
+    toast('正在验证 IMAP / SMTP 连接…');
+    try {
+      await c.diagnoseConnection();
+      if (mounted) toast('IMAP / SMTP 连接正常');
+    } on MailFailure catch (error) {
+      if (mounted) toast(error.message);
+    } catch (_) {
+      if (mounted) toast('诊断未完成，请检查网络后重试');
+    } finally {
+      diagnosing = false;
+    }
   }
 
   void go(
@@ -152,9 +197,16 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
         currentLetter = id ?? currentLetter;
         raw = false;
         headerOpen = false;
-        for (final l in c.letters) {
-          if (l['id'] == currentLetter) l['unread'] = false;
-        }
+        unawaited(
+          c
+              .updateLetter(currentLetter, {'unread': false})
+              .then((_) {
+                return c.flushReadFlags();
+              })
+              .catchError((Object _) {
+                if (mounted) toast('已在本机阅读，状态稍后同步；如本地保存失败请重试');
+              }),
+        );
       }
       if (next == 'penpal-detail') {
         if (page == 'penpals' || (id != null && id != currentPenpal)) {
@@ -192,7 +244,6 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
       }
       page = next;
     });
-    c.changed();
   }
 
   void leavePenpalEdit() => go(
@@ -258,24 +309,6 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
   void finishSend() {
     sending = false;
     go(composeReturnPage, motion: AppPageMotion.none);
-  }
-
-  Future<void> importDemoData() async {
-    if (importingDemo) return;
-    setState(() => importingDemo = true);
-    try {
-      final added = await c.importDemoData();
-      if (!mounted) return;
-      toast(
-        added.penpals + added.letters + added.drafts == 0
-            ? '演示数据已齐全，无需重复添加'
-            : '已补充 ${added.letters} 封信、${added.penpals} 位笔友、${added.drafts} 份草稿',
-      );
-    } catch (_) {
-      if (mounted) toast('演示数据保存失败，请重试');
-    } finally {
-      if (mounted) setState(() => importingDemo = false);
-    }
   }
 
   void showDrawer(String title, WidgetBuilder builder) {
@@ -360,6 +393,9 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
     setState(() => mailActionBusy = true);
     try {
       final before = await c.updateLetter(letter['id'] as String, fields);
+      if (fields.containsKey('unread')) {
+        unawaited(c.flushReadFlags().catchError((Object _) {}));
+      }
       if (!mounted) return;
       if (withUndo) {
         undoTimer?.cancel();
@@ -773,7 +809,7 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
           onDone: currentPageAction(() {
             emptyMode = 'emptyNoPenpal';
             go('inbox');
-            toast('演示账号已保存，请添加笔友');
+            toast('邮箱连接成功，请添加笔友后同步来信');
           }),
           onToast: toast,
           showDrawer: showDrawer,

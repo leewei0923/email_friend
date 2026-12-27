@@ -198,7 +198,7 @@ class _ReceivedLettersPromptState extends State<ReceivedLettersPrompt>
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
                     child: Text(
-                      '演示同步 · 根据当前未读来信展示',
+                      '邮箱同步 · 白名单笔友的未读来信',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 11,
