@@ -18,6 +18,7 @@ import 'paper_overlays.dart';
 import 'letter_postmark.dart';
 import 'letter_image.dart';
 import 'letter_body.dart';
+import 'profile_card.dart';
 
 part 'screens.dart';
 
@@ -277,6 +278,7 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
         case 'drafts':
         case 'organized':
         case 'settings':
+        case 'profile-card':
           go('profile', motion: AppPageMotion.pop);
         case 'bind':
           if (c.account['bound'] == true) {
@@ -773,6 +775,12 @@ class _MailAppState extends State<MailApp> with WidgetsBindingObserver {
         'penpals' => penpals(context),
         'penpal-detail' => penpalDetail(context),
         'profile' => profile(context),
+        'profile-card' => ProfileCardPage(
+          controller: c,
+          onBack: currentPageAction(back),
+          onBind: currentPageAction(() => go('bind')),
+          onToast: toast,
+        ),
         'drafts' => drafts(context),
         'organized' => organizedLetters(context),
         'settings' => settings(context),

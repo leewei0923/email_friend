@@ -106,6 +106,7 @@ class MailController extends ChangeNotifier {
           'account',
           'sync',
           'viewMode',
+          if (state['profileCard'] is Map) 'profileCard',
         ])
           {'id': key, 'value': jsonDecode(jsonEncode(state[key]))},
       ],

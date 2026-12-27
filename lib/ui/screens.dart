@@ -878,11 +878,18 @@ extension _MailScreens on _MailAppState {
     final failCount = c.drafts.where((d) => d['status'] != 'draft').length;
     return Column(
       children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(18, 20, 18, 14),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: PastelHeading('我的'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 14),
+          child: Row(
+            children: [
+              const Expanded(child: PastelHeading('我的')),
+              ActionButton(
+                '我的名片',
+                icon: 'pen',
+                small: true,
+                onTap: () => go('profile-card'),
+              ),
+            ],
           ),
         ),
         PageScroll(
