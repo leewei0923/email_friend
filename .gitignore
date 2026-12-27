@@ -58,6 +58,7 @@ __pycache__/
 *.bak
 
 # Android tooling caches and device captures
+/android/build/
 android/.kotlin/
 android/.gradle/
 android/.cxx/
@@ -65,6 +66,7 @@ android/captures/
 android/local.properties
 
 # Signing credentials and generated application bundles
+/private-signing/
 **/key.properties
 *.keystore
 *.jks

@@ -1,0 +1,6 @@
+# Copy to android/key.properties for local release builds (Git ignores it).
+# Paths are relative to android/, or use an absolute path with forward slashes.
+storeFile=../private-signing/laixin-release.jks
+storePassword=REPLACE_WITH_YOUR_STORE_PASSWORD
+keyAlias=laixin
+keyPassword=REPLACE_WITH_YOUR_KEY_PASSWORD

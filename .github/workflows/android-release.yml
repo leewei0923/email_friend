@@ -1,0 +1,149 @@
+name: Android Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing version tag to test, for example v1.0.0 (artifacts only)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Check and build signed APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      # Match the hosted URLs already recorded in pubspec.lock.
+      PUB_HOSTED_URL: https://pub.flutter-io.cn
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Check out the exact release tag
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
+          persist-credentials: false
+
+      - name: Validate release version
+        id: version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          python3 -m unittest discover -s tool -p test_release_metadata.py
+          python3 tool/release_metadata.py --tag "$RELEASE_TAG" --github-output "$GITHUB_OUTPUT"
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.5'
+          channel: stable
+          cache: true
+
+      - name: Resolve locked dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Analyze and test
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Sign and build release APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/laixin-release.jks
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          python3 - <<'PY'
+          import base64
+          import os
+          from pathlib import Path
+
+          required = (
+              "ANDROID_KEYSTORE_BASE64", "ANDROID_KEYSTORE_PASSWORD",
+              "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD",
+          )
+          missing = [name for name in required if not os.environ.get(name, "").strip()]
+          if missing:
+              raise SystemExit("Configure repository Actions secrets: " + ", ".join(missing))
+          try:
+              data = base64.b64decode(os.environ["ANDROID_KEYSTORE_BASE64"], validate=True)
+          except ValueError:
+              raise SystemExit("ANDROID_KEYSTORE_BASE64 must be valid single-line Base64")
+          if not data:
+              raise SystemExit("Android keystore is empty")
+          path = Path(os.environ["ANDROID_KEYSTORE_PATH"])
+          path.write_bytes(data)
+          path.chmod(0o600)
+          PY
+          flutter build apk --release --no-pub \
+            --build-name "$VERSION_NAME" --build-number "$VERSION_CODE"
+
+      - name: Verify and collect APK
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          "$apksigner" verify --verbose build/app/outputs/flutter-apk/app-release.apk
+          mkdir -p build/release
+          cp build/app/outputs/flutter-apk/app-release.apk "build/release/laixin-${RELEASE_TAG}.apk"
+          cd build/release
+          sha256sum ./*.apk > SHA256SUMS
+
+      - name: Save downloadable build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: laixin-${{ steps.version.outputs.tag }}-android
+          path: build/release/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+      - name: Remove temporary signing key
+        if: always()
+        run: rm -f -- "$RUNNER_TEMP/laixin-release.jks"
+
+  publish:
+    name: Attach APK to the published release
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified APK
+        uses: actions/download-artifact@v8
+        with:
+          name: laixin-${{ needs.build.outputs.tag }}-android
+          path: release
+
+      - name: Upload release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}
+        run: gh release upload "$RELEASE_TAG" release/*.apk release/SHA256SUMS

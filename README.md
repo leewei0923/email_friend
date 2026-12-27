@@ -41,7 +41,13 @@ flutter build apk --release
 flutter build web --release
 ```
 
-Android APK 位于 `build/app/outputs/flutter-apk/`，Web 产物位于 `build/web/`。Android 工程当前使用开发签名配置，分发前需由维护者配置发布签名；签名文件及本机配置不纳入版本控制。
+Android APK 位于 `build/app/outputs/flutter-apk/`，Web 产物位于 `build/web/`。Android release 构建必须配置正式签名；签名文件及本机配置不纳入版本控制。
+
+## Android 云端打包与发布页
+
+已配置 GitHub Actions：在 GitHub 发布 Release 后，自动按版本标签检出代码、检查和测试、使用正式签名生成通用 APK，并上传到该 Release 的下载区。无需自建打包服务器或下载网站。
+
+版本规则示例：`pubspec.yaml` 的 `version: 1.0.0+1` 对应 Release 标签 `v1.0.0`；下次发布可使用 `1.0.1+2` 和 `v1.0.1`。标签与源码版本不一致会停止构建。首次创建仓库、配置签名和发布的步骤见 [Android 发布指南](docs/android-release.md)。
 
 ## 数据存储
 
